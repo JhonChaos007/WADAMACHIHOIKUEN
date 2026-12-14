@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="ja">
+<!-- Chosen Palette: Warm Sand & Botanical Sage -->
+<!-- Application Structure Plan: ユーザー（保土ケ谷区・和田町駅周辺で保育園を探す保護者）の意思決定プロセスに合わせ、原本レポートの情報を5つのタスク指向モジュールに再設計したシングルページ構成を採用。(1)エグゼクティブサマリー＆戦略概況、(2)年齢別需給・競争率のインタラクティブ分析（グラフ2種）、(3)和田町駅周辺9園の多軸フィルタ・ソート比較＆詳細カルテモーダル、(4)周辺エリア（星川・上星川・峰岡・常盤台）17園拡大検索＆病児保育インフラ、(5)横浜市の利用調整指数シミュレーター＆2026年12月保活アクションチェックリスト。単なる表の羅列ではなく、年齢や条件に応じた「狙い目園の発見」と「見学時の確認事項の整理」を1画面で完結できる導線とした。 -->
+<!-- Visualization & Content Choices: 1. 年齢別需給・空き比較チャート（Chart.js 棒グラフ・Canvas）: 令和8年12月空き数・待ち人数・令和9年4月受入枠を年齢切替ボタンで動的に比較可能にし、0〜1歳激戦と2〜5歳空き分布を直感化。2. 駅徒歩距離×令和9年4月受入枠×定員規模マッピング（Chart.js バブルチャート・Canvas）: アクセスと枠の広さのバランス（ラフ・クルー星川や三丁目こども園の優位性）を視覚化。3. インタラクティブ施設リスト＆詳細モーダル（HTML/Tailwind + Vanilla JS）: 口コミ・第三者評価・監査指摘・保護者負担を構造化表示。4. 調整指数シミュレーター（HTML/JS）: 横浜市の加点・減点ルールを自己診断可能化。SVGおよびMermaid JSは一切不使用。 -->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>相鉄線「和田町駅」周辺 保育園徹底リサーチ・比較ナビ（2026年12月版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background-color: #FAF8F5;
+      color: #2C2A29;
+      overflow-x: hidden;
+    }
+    .chart-container {
+      position: relative;
+      width: 100%;
+      max-width: 720px;
+      margin-left: auto;
+      margin-right: auto;
+      height: 320px;
+      max-height: 420px;
+      overflow: hidden;
+    }
+    @media (min-width: 768px) {
+      .chart-container {
+        height: 370px;
+      }
+    }
+    .nav-pill.active {
+      background-color: #2F6F5E;
+      color: #FFFFFF;
+      font-weight: 700;
+    }
+    .filter-chip.active {
+      background-color: #2F6F5E;
+      color: #FFFFFF;
+      border-color: #2F6F5E;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #F3EFEA;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #C7C0B8;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#2F6F5E] selection:text-white">
+
+  <header class="bg-white border-b border-[#E6E0D6]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
+      <div class="flex flex-wrap items-center gap-2 mb-3">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#E8F1EE] text-[#2F6F5E]">
+          📍 横浜市保土ケ谷区・相鉄本線「和田町駅」周辺
+        </span>
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-[#F3EFEA] text-[#5C5855]">
+          📅 2026年12月14日基準（R8.12.1公表空き・R9.4受入枠反映）
+        </span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-[#2C2A29] leading-tight">
+        相鉄線「和田町駅」周辺 保育園徹底リサーチ＆比較ナビ
+      </h1>
+      <p class="mt-3 text-sm sm:text-base text-[#5C5855] max-w-4xl leading-relaxed">
+        和田町駅徒歩圏（1〜10分）の中核9施設と隣駅・周辺エリア17施設について、最新空き状況・令和9年4月受入可能数・保護者口コミ・第三者評価・立入調査履歴を網羅的に統合。家庭の通勤動線や働き方に合う「狙い目園」を多角的に比較できます。
+      </p>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-6">
+        <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl p-4">
+          <div class="text-xs font-bold text-[#5C5855]">和田町駅徒歩圏 対象施設</div>
+          <div class="mt-1 flex items-baseline gap-1.5">
+            <span class="text-2xl sm:text-3xl font-black text-[#2F6F5E]">9</span>
+            <span class="text-sm font-bold text-[#2C2A29]">施設</span>
+          </div>
+          <p class="mt-1 text-xs text-[#5C5855]">認可6・こども園1・小規模1・企業主導1</p>
+        </div>
+
+        <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl p-4">
+          <div class="text-xs font-bold text-[#5C5855]">R8.12.1時点 途中空き（認可等8園）</div>
+          <div class="mt-1 flex items-baseline gap-1.5">
+            <span class="text-2xl sm:text-3xl font-black text-[#C86D51]">15</span>
+            <span class="text-sm font-bold text-[#2C2A29]">名</span>
+          </div>
+          <p class="mt-1 text-xs text-[#5C5855]">0歳1名・2歳1名・3〜5歳13名（1歳0名）</p>
+        </div>
+
+        <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl p-4">
+          <div class="text-xs font-bold text-[#5C5855]">R9.4入所 受入可能枠（7園計）</div>
+          <div class="mt-1 flex items-baseline gap-1.5">
+            <span class="text-2xl sm:text-3xl font-black text-[#2F6F5E]">77</span>
+            <span class="text-sm font-bold text-[#2C2A29]">名＋α</span>
+          </div>
+          <p class="mt-1 text-xs text-[#5C5855]">0歳30名・1歳26名（和田愛児園除く）</p>
+        </div>
+
+        <div class="bg-[#FFF8EB] border border-[#EED9B7] rounded-xl p-4">
+          <div class="text-xs font-bold text-[#9A6715]">R9.4入所 二次申請受付</div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span class="text-lg sm:text-xl font-black text-[#9A6715]">12/23〜2/2</span>
+          </div>
+          <p class="mt-1 text-xs text-[#7C5618]">原則マイナアプリ認証オンライン申請</p>
+        </div>
+      </div>
+
+      <div class="mt-5 bg-[#E8F1EE] border border-[#C6DFD7] rounded-xl p-4 text-xs sm:text-sm text-[#1F4E42] leading-relaxed">
+        <span class="font-bold">💡 エリア攻略の核心：</span>
+        0〜1歳の年度途中入園はほぼ満員ですが、<strong>令和9年4月入所</strong>では1歳児全員新規募集の<strong>「三丁目こども園（1歳8名枠・★5.00）」</strong>と、受入枠エリア最大＆駐車場完備の<strong>「ラフ・クルー星川保育園（1歳8名・計18名枠・★4.45）」</strong>が戦略の柱になります。2〜5歳の途中入園もラフ・クルー星川（計7名空き）やにじいろ和田町（4・5歳計4名空き）に現実的な受け皿があります。
+      </div>
+    </div>
+  </header>
+
+  <nav class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E6E0D6] shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center gap-2 overflow-x-auto py-2.5 custom-scroll">
+        <a href="#section-analytics" class="nav-pill active whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs sm:text-sm text-[#5C5855] hover:bg-[#F3EFEA] transition">
+          📊 需給・競争率分析
+        </a>
+        <a href="#section-wadacho" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs sm:text-sm text-[#5C5855] hover:bg-[#F3EFEA] transition">
+          🏫 和田町駅9園 徹底比較
+        </a>
+        <a href="#section-surrounding" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs sm:text-sm text-[#5C5855] hover:bg-[#F3EFEA] transition">
+          🗺️ 周辺エリア17園・病児保育
+        </a>
+        <a href="#section-simulator" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs sm:text-sm text-[#5C5855] hover:bg-[#F3EFEA] transition">
+          ⚖️ 調整指数シミュレーター
+        </a>
+        <a href="#section-schedule" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs sm:text-sm text-[#5C5855] hover:bg-[#F3EFEA] transition">
+          📅 申請日程・行動チェック
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-14">
+
+    <section id="section-analytics" class="scroll-mt-16">
+      <div class="mb-6">
+        <span class="text-xs font-bold tracking-wider uppercase text-[#2F6F5E]">01 / SUPPLY & DEMAND ANALYTICS</span>
+        <h2 class="text-xl sm:text-2xl font-black text-[#2C2A29] mt-1">最新空き状況と競争率の徹底分析（R8.12時点 vs R9.4受入枠）</h2>
+        <p class="mt-2 text-sm text-[#5C5855] leading-relaxed">
+          保土ケ谷区では内定ボーダー指数を非公表としており、待ち人数も複数園併願の延べ人数です。そのため「足元の待ち人数」と「令和9年4月の新規受入可能数」の2軸を重ねて比較することが重要です。下の年齢ボタンを切り替えて、狙い目の園を確認してください。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white border border-[#E6E0D6] rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-base sm:text-lg font-bold text-[#2C2A29]">園別：空き数・待ち人数・R9.4受入可能数</h3>
+              <div class="flex flex-wrap gap-1.5" id="age-filter-buttons">
+                <button type="button" data-age="all" class="age-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[#2F6F5E] text-white">全年齢計</button>
+                <button type="button" data-age="0" class="age-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-[#F3EFEA] text-[#5C5855] hover:bg-[#E6E0D6]">0歳児</button>
+                <button type="button" data-age="1" class="age-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-[#F3EFEA] text-[#5C5855] hover:bg-[#E6E0D6]">1歳児</button>
+                <button type="button" data-age="2" class="age-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-[#F3EFEA] text-[#5C5855] hover:bg-[#E6E0D6]">2歳児</button>
+                <button type="button" data-age="3to5" class="age-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-[#F3EFEA] text-[#5C5855] hover:bg-[#E6E0D6]">3〜5歳児</button>
+              </div>
+            </div>
+            <p id="chart-age-insight" class="text-xs text-[#5C5855] bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg p-3 mb-4 leading-relaxed">
+              全年齢合計では、ラフ・クルー星川保育園がR8.12空き7名・R9.4枠18名と圧倒的な受け皿を持つ一方、和田愛児園（待ち32人）やスターチャイルド和田町（待ち23人）に待機が集中しています。
+            </p>
+          </div>
+          <div class="chart-container">
+            <canvas id="supplyDemandChart"></canvas>
+          </div>
+          <p class="mt-3 text-[11px] text-[#78736E]">
+            ※和田愛児園のR9.4受入可能数は公表PDFの年齢別判読困難のためグラフ上は0表示（区公式最新PDF要確認）。ぴーまん保育園は企業主導型（直接申込制）。
+          </p>
+        </div>
+
+        <div class="lg:col-span-5 bg-white border border-[#E6E0D6] rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-[#2C2A29] mb-1">駅徒歩距離 × R9.4受入枠 ポジショニング</h3>
+            <p class="text-xs text-[#5C5855] mb-4 leading-relaxed">
+              横軸が和田町駅からの徒歩分数（左ほど駅近）、縦軸が令和9年4月受入枠数、円の大きさが定員規模を表します。バブルをクリックすると園の詳細カルテを開けます。
+            </p>
+          </div>
+          <div class="chart-container">
+            <canvas id="positioningChart"></canvas>
+          </div>
+          <div class="mt-3 flex flex-wrap items-center justify-center gap-3 text-[11px] text-[#5C5855]">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#2F6F5E] inline-block"></span>認可保育所</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#D99B26] inline-block"></span>認定こども園</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#C86D51] inline-block"></span>小規模・企業主導型</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+        <div class="bg-white border border-[#E6E0D6] rounded-xl p-4">
+          <div class="flex items-center gap-2 text-sm font-bold text-[#2C2A29]">
+            <span class="px-2 py-0.5 rounded bg-[#E8F1EE] text-[#2F6F5E] text-xs">0歳児戦略</span>
+            <span>人気上位園と穴場園の併願</span>
+          </div>
+          <p class="mt-2 text-xs text-[#5C5855] leading-relaxed">
+            待ち人数は和田愛児園(19人)・スターチャイルド(15人)・アスク(14人)に集中。一方、<strong>ラフ・クルー星川(待ち4人・R9.4枠7名)</strong>や<strong>おりーぶ(待ち5人)</strong>は比較的落ち着いており、希望順位の組み合わせが有効です。
+          </p>
+        </div>
+
+        <div class="bg-white border border-[#E6E0D6] rounded-xl p-4">
+          <div class="flex items-center gap-2 text-sm font-bold text-[#2C2A29]">
+            <span class="px-2 py-0.5 rounded bg-[#FBECE8] text-[#C86D51] text-xs">1歳児戦略</span>
+            <span>最難関クラスは「枠の広さ」重視</span>
+          </div>
+          <p class="mt-2 text-xs text-[#5C5855] leading-relaxed">
+            持ち上がりで枠が絞られる1歳児は、0歳クラスがない<strong>三丁目こども園（新規8名枠）</strong>と、1歳枠が厚い<strong>ラフ・クルー星川（8名枠・待ち0人）</strong>が最有力。星川駅側の大型園（まなびの森14名・明神台13名）も視野に。
+          </p>
+        </div>
+
+        <div class="bg-white border border-[#E6E0D6] rounded-xl p-4">
+          <div class="flex items-center gap-2 text-sm font-bold text-[#2C2A29]">
+            <span class="px-2 py-0.5 rounded bg-[#FFF8EB] text-[#9A6715] text-xs">2〜5歳児戦略</span>
+            <span>年度途中でも現実的な受け皿あり</span>
+          </div>
+          <p class="mt-2 text-xs text-[#5C5855] leading-relaxed">
+            R8.12時点で<strong>ラフ・クルー星川（2歳1・3歳1・4歳2・5歳3）</strong>、<strong>にじいろ和田町（4歳3・5歳1）</strong>、<strong>スターチャイルド（3歳1・5歳2）</strong>に空きあり。車・バス圏なら育和幼稚園（計27名空き）も潤沢です。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-wadacho" class="scroll-mt-16">
+      <div class="mb-6">
+        <span class="text-xs font-bold tracking-wider uppercase text-[#2F6F5E]">02 / WADACHO CORE 9 NURSERIES</span>
+        <h2 class="text-xl sm:text-2xl font-black text-[#2C2A29] mt-1">和田町駅周辺 保育園リスト一覧＆詳細プロファイル（全9園）</h2>
+        <p class="mt-2 text-sm text-[#5C5855] leading-relaxed">
+          基本スペック、最新空き・待ち人数、令和9年4月受入枠、口コミ評価、監査状況を一覧化しました。条件フィルタや並び替えで絞り込み、各園の<strong>「詳細カルテ・口コミを見る」</strong>ボタンから保護者口コミの本音や見学時の確認ポイントをご覧ください。
+        </p>
+      </div>
+
+      <div class="bg-white border border-[#E6E0D6] rounded-2xl p-4 sm:p-5 mb-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-1.5" id="wadacho-filters">
+            <button type="button" data-filter="all" class="filter-chip active px-3 py-1.5 rounded-full text-xs font-bold border border-[#E6E0D6] transition">すべて (9園)</button>
+            <button type="button" data-filter="hasVacancy" class="filter-chip px-3 py-1.5 rounded-full text-xs font-medium border border-[#E6E0D6] text-[#5C5855] hover:bg-[#F3EFEA] transition">🟢 R8.12空きあり</button>
+            <button type="button" data-filter="age1Target" class="filter-chip px-3 py-1.5 rounded-full text-xs font-medium border border-[#E6E0D6] text-[#5C5855] hover:bg-[#F3EFEA] transition">🎯 1歳児狙い目 (枠4名以上)</button>
+            <button type="button" data-filter="parking" class="filter-chip px-3 py-1.5 rounded-full text-xs font-medium border border-[#E6E0D6] text-[#5C5855] hover:bg-[#F3EFEA] transition">🚗 駐車場あり/要確認</button>
+            <button type="button" data-filter="late" class="filter-chip px-3 py-1.5 rounded-full text-xs font-medium border border-[#E6E0D6] text-[#5C5855] hover:bg-[#F3EFEA] transition">🌙 20時以降延長可</button>
+            <button type="button" data-filter="highRating" class="filter-chip px-3 py-1.5 rounded-full text-xs font-medium border border-[#E6E0D6] text-[#5C5855] hover:bg-[#F3EFEA] transition">★ 口コミ4.0以上</button>
+          </div>
+
+          <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <select id="wadacho-area-select" class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg px-3 py-1.5 text-xs font-medium text-[#2C2A29] focus:outline-none focus:border-[#2F6F5E]">
+              <option value="all">📍 全エリア (9園)</option>
+              <option value="wada">和田1・2丁目 / 星川3丁目 (6園)</option>
+              <option value="bukko">仏向町エリア (3園)</option>
+            </select>
+
+            <select id="wadacho-sort-select" class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg px-3 py-1.5 text-xs font-medium text-[#2C2A29] focus:outline-none focus:border-[#2F6F5E]">
+              <option value="walk">並び替え：駅徒歩が近い順</option>
+              <option value="r9">並び替え：R9.4受入枠が多い順</option>
+              <option value="vacancy">並び替え：R8.12空きが多い順</option>
+              <option value="rating">並び替え：口コミ評価順</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl p-3 text-xs text-[#5C5855] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-[#2C2A29]">🚃 通園動線メモ（踏切と坂道）：</span>
+            仏向町エリア（スターチャイルド・おりーぶ・ポポラー）は高台側の坂道が多く、和田1・2丁目／星川3丁目エリアは線路・踏切の横断有無が朝の所要時間に影響します。
+          </div>
+          <span id="wadacho-count-badge" class="font-bold text-[#2F6F5E] whitespace-nowrap">表示中：9園</span>
+        </div>
+      </div>
+
+      <div id="wadacho-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      </div>
+
+      <div class="mt-8 bg-white border border-[#E6E0D6] rounded-2xl overflow-hidden shadow-sm">
+        <div class="px-5 py-4 bg-[#F3EFEA] border-b border-[#E6E0D6] flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm sm:text-base font-bold text-[#2C2A29]">📋 和田町駅周辺 9施設 スペック・空き状況一覧早見表</h3>
+          <span class="text-xs text-[#5C5855]">※横スクロールで全項目を比較できます（行クリックで詳細表示）</span>
+        </div>
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#FAF8F5] border-b border-[#E6E0D6] text-[#5C5855] font-bold">
+                <th class="py-3 px-4 whitespace-nowrap">園名 / 種別</th>
+                <th class="py-3 px-3 whitespace-nowrap">駅徒歩</th>
+                <th class="py-3 px-3 whitespace-nowrap">受入 / 定員</th>
+                <th class="py-3 px-3 whitespace-nowrap">開所（平日 / 土曜）</th>
+                <th class="py-3 px-3 whitespace-nowrap">園庭 / 駐車場</th>
+                <th class="py-3 px-3 whitespace-nowrap">R8.12空き</th>
+                <th class="py-3 px-3 whitespace-nowrap">R8.12待ち</th>
+                <th class="py-3 px-3 whitespace-nowrap">R9.4受入枠</th>
+                <th class="py-3 px-4 whitespace-nowrap">口コミ・評価傾向</th>
+              </tr>
+            </thead>
+            <tbody id="wadacho-table-body" class="divide-y divide-[#E6E0D6]">
+            </tbody>
+          </table>
+        </div>
+        <div class="p-4 bg-[#FAF8F5] border-t border-[#E6E0D6] text-[11px] text-[#78736E] space-y-1 leading-relaxed">
+          <p>※1 三丁目こども園は保土ケ谷区一覧では認定こども園区分に記載がありますが、園公式上は「横浜市認可保育所（学校法人峰岡学園運営）」で0歳児クラスはありません。</p>
+          <p>※2 ポポラー横浜和田町園の駐車場は区公式一覧では「なし」、園公式サイトでは「あり」と表記が異なるため利用条件の事前確認が必要です。また保育標準時間7:00-18:00のため18時以降は延長扱いとなります。</p>
+          <p>※3 3歳児枠は地域型保育事業の卒園児優先受入予定数を除いた数です。和田愛児園の定員は園公式141名（区一覧128名）、R9.4年齢別受入可能数は区公式最新PDFで直接ご確認ください。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-surrounding" class="scroll-mt-16">
+      <div class="mb-6">
+        <span class="text-xs font-bold tracking-wider uppercase text-[#2F6F5E]">03 / SURROUNDING AREAS & SICK CHILD CARE</span>
+        <h2 class="text-xl sm:text-2xl font-black text-[#2C2A29] mt-1">隣駅・周辺エリアの有力候補17園（星川・上星川・峰岡・常盤台）</h2>
+        <p class="mt-2 text-sm text-[#5C5855] leading-relaxed">
+          徒歩・自転車圏の<strong>星川駅・上星川駅</strong>や、車・バス送迎圏の<strong>峰岡町・常盤台</strong>まで視野を広げると、1歳児の大型枠（まなびの森14名・明神台13名）や3歳児以上の潤沢な空き枠（育和幼稚園27名・峯岡幼稚園14名）、土日祝対応の企業主導型保育を確保しやすくなります。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+        <div class="bg-white border border-[#C6DFD7] rounded-xl p-4 flex items-start gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-[#E8F1EE] text-[#2F6F5E] flex items-center justify-center text-lg font-bold shrink-0">
+            🏥
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-[#E8F1EE] text-[#2F6F5E]">隣駅・星川駅前 病児保育インフラ</span>
+              <h3 class="text-sm font-bold text-[#2C2A29]">病児保育室アニモ（星川小児クリニック併設）</h3>
+            </div>
+            <p class="mt-1.5 text-xs text-[#5C5855] leading-relaxed">
+              所在地：保土ケ谷区星川2-4-1（TEL: 045-336-2264）。和田町駅から1駅の星川駅前に医療機関併設の病児保育室があり、共働き世帯の急な発熱時の強い味方になります。入園決定後、早めの事前登録が推奨されます。
+            </p>
+          </div>
+        </div>
+
+        <div class="bg-white border border-[#EED9B7] rounded-xl p-4 flex items-start gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-[#FFF8EB] text-[#9A6715] flex items-center justify-center text-lg font-bold shrink-0">
+            🗓️
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-[#FFF8EB] text-[#9A6715]">土日祝対応・監査指摘なし</span>
+              <h3 class="text-sm font-bold text-[#2C2A29]">ぎんがむら保育園 かみほしかわ（上星川徒歩3〜5分）</h3>
+            </div>
+            <p class="mt-1.5 text-xs text-[#5C5855] leading-relaxed">
+              和田町駅からも徒歩14分圏内にある企業主導型保育（0〜2歳・定員17名）。土日祝開所（7:00-18:00/延長20:00）かつ管理栄養士・調理員3名配置。<strong>令和5年立入調査で職員配置・保育内容の文書指摘なし</strong>と安定感が高く、ぴーまん保育園との比較見学に最適です。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white border border-[#E6E0D6] rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex flex-wrap gap-1.5" id="surrounding-area-tabs">
+            <button type="button" data-sarea="all" class="sarea-btn px-3 py-1.5 rounded-full text-xs font-bold bg-[#2F6F5E] text-white">すべて (17園)</button>
+            <button type="button" data-sarea="星川" class="sarea-btn px-3 py-1.5 rounded-full text-xs font-medium bg-[#F3EFEA] text-[#5C5855] hover:bg-[#E6E0D6]">星川エリア (10園)</button>
+            <button type="button" data-sarea="上星川" class="sarea-btn px-3 py-1.5 rounded-full text-xs font-medium bg-[#F3EFEA] text-[#5C5855] hover:bg-[#E6E0D6]">上星川エリア (3園)</button>
+            <button type="button" data-sarea="峰岡・常盤台" class="sarea-btn px-3 py-1.5 rounded-full text-xs font-medium bg-[#F3EFEA] text-[#5C5855] hover:bg-[#E6E0D6]">峰岡・常盤台 (4園)</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs text-[#5C5855] cursor-pointer bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-1.5 rounded-lg">
+              <input type="checkbox" id="surrounding-parking-only" class="rounded text-[#2F6F5E]">
+              <span>🚗 駐車場ありのみ</span>
+            </label>
+            <input type="text" id="surrounding-search" placeholder="園名・キーワード検索..." class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg px-3 py-1.5 text-xs text-[#2C2A29] focus:outline-none focus:border-[#2F6F5E]">
+          </div>
+        </div>
+
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#FAF8F5] border-b border-[#E6E0D6] text-[#5C5855] font-bold">
+                <th class="py-3 px-3 whitespace-nowrap">エリア</th>
+                <th class="py-3 px-3 whitespace-nowrap">園名 / 種別</th>
+                <th class="py-3 px-3 whitespace-nowrap">主なアクセス</th>
+                <th class="py-3 px-3 whitespace-nowrap">定員・受入</th>
+                <th class="py-3 px-3 whitespace-nowrap">開所 / 駐車場</th>
+                <th class="py-3 px-3 whitespace-nowrap">R8.12空き</th>
+                <th class="py-3 px-3 whitespace-nowrap">R8.12待ち</th>
+                <th class="py-3 px-3 whitespace-nowrap">R9.4受入枠</th>
+                <th class="py-3 px-3 min-w-[240px]">特徴・口コミ・監査ポイント</th>
+              </tr>
+            </thead>
+            <tbody id="surrounding-table-body" class="divide-y divide-[#E6E0D6]">
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-3 text-[11px] text-[#78736E]">
+          ※星川エリアの「確認外」6園は、参照したR8.12.1時点空き一覧PDFの抽出範囲外のため、保土ケ谷区公式の最新月次受入可能数PDFでの直接確認が必要です。峯岡幼稚園の駐車場はR8.9時点で「あり」から「なし」に変更されています。
+        </p>
+      </div>
+    </section>
+
+    <section id="section-simulator" class="scroll-mt-16">
+      <div class="mb-6">
+        <span class="text-xs font-bold tracking-wider uppercase text-[#2F6F5E]">04 / YOKOHAMA PRIORITY RULES & SIMULATOR</span>
+        <h2 class="text-xl sm:text-2xl font-black text-[#2C2A29] mt-1">横浜市の利用調整ルール（調整指数）シミュレーター＆実務の落とし穴</h2>
+        <p class="mt-2 text-sm text-[#5C5855] leading-relaxed">
+          横浜市の利用調整は<strong>「①ランク（A〜I）」→「②調整指数」→「③類型間の優先順位」→「④養育児童数」→「⑤合計所得金額」</strong>の順で判定されます。フルタイム共働き（Aランク）同士が競合する和田町・星川エリアでは、調整指数の加点・減点と申請実務の正確さが合否を分けます。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white border border-[#E6E0D6] rounded-2xl p-5 sm:p-6 shadow-sm">
+          <div class="flex items-center justify-between border-b border-[#E6E0D6] pb-3 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-[#2C2A29]">🧮 世帯状況別 調整指数シミュレーター</h3>
+              <p class="text-xs text-[#5C5855] mt-0.5">該当する項目にチェックを入れて、基準ランクに対する加減点を確認できます</p>
+            </div>
+            <button type="button" id="reset-sim-btn" class="text-xs text-[#5C5855] hover:text-[#2C2A29] underline">リセット</button>
+          </div>
+
+          <div class="space-y-2.5" id="sim-options-list">
+            <label class="flex items-start justify-between gap-3 p-3 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer transition">
+              <div class="flex items-start gap-2.5">
+                <input type="checkbox" class="sim-check mt-0.5 rounded text-[#2F6F5E]" data-points="5" data-rankup="1" data-label="小規模保育等の卒園児">
+                <div>
+                  <div class="text-xs sm:text-sm font-bold text-[#2C2A29]">小規模保育等の卒園児（おりーぶ・ばばほいくしつ等）</div>
+                  <div class="text-[11px] text-[#5C5855] mt-0.5">連携園優先枠に加え、他認可園を希望する場合も強力な優遇</div>
+                </div>
+              </div>
+              <span class="shrink-0 px-2 py-0.5 rounded bg-[#E8F1EE] text-[#2F6F5E] text-xs font-black">+1ランク & +5</span>
+            </label>
+
+            <label class="flex items-start justify-between gap-3 p-3 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer transition">
+              <div class="flex items-start gap-2.5">
+                <input type="checkbox" class="sim-check mt-0.5 rounded text-[#2F6F5E]" data-points="4" data-rankup="0" data-label="きょうだい同一園申請">
+                <div>
+                  <div class="text-xs sm:text-sm font-bold text-[#2C2A29]">きょうだい同一園申請（在園中または同時申請）</div>
+                  <div class="text-[11px] text-[#5C5855] mt-0.5">同ランク内で有力な加点（※本園・分園の扱い違いに注意）</div>
+                </div>
+              </div>
+              <span class="shrink-0 px-2 py-0.5 rounded bg-[#E8F1EE] text-[#2F6F5E] text-xs font-black">+4</span>
+            </label>
+
+            <label class="flex items-start justify-between gap-3 p-3 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer transition">
+              <div class="flex items-start gap-2.5">
+                <input type="checkbox" class="sim-check mt-0.5 rounded text-[#2F6F5E]" data-points="3" data-rankup="0" data-label="きょうだい別園申請">
+                <div>
+                  <div class="text-xs sm:text-sm font-bold text-[#2C2A29]">きょうだい別園申請</div>
+                  <div class="text-[11px] text-[#5C5855] mt-0.5">異なる保育所等を希望する場合の加点</div>
+                </div>
+              </div>
+              <span class="shrink-0 px-2 py-0.5 rounded bg-[#E8F1EE] text-[#2F6F5E] text-xs font-black">+3</span>
+            </label>
+
+            <label class="flex items-start justify-between gap-3 p-3 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer transition">
+              <div class="flex items-start gap-2.5">
+                <input type="checkbox" class="sim-check mt-0.5 rounded text-[#2F6F5E]" data-points="3" data-rankup="0" data-label="認可外・企業主導型の有償利用">
+                <div>
+                  <div class="text-xs sm:text-sm font-bold text-[#2C2A29]">認可外保育施設（企業主導型含む）の有償利用</div>
+                  <div class="text-[11px] text-[#5C5855] mt-0.5">月64時間以上利用・基準日在籍。ぴーまん・ぎんがむら等への先行入園で翌年度有利</div>
+                </div>
+              </div>
+              <span class="shrink-0 px-2 py-0.5 rounded bg-[#E8F1EE] text-[#2F6F5E] text-xs font-black">+3</span>
+            </label>
+
+            <label class="flex items-start justify-between gap-3 p-3 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer transition">
+              <div class="flex items-start gap-2.5">
+                <input type="checkbox" class="sim-check mt-0.5 rounded text-[#2F6F5E]" data-points="2" data-rankup="0" data-label="単身赴任">
+                <div>
+                  <div class="text-xs sm:text-sm font-bold text-[#2C2A29]">単身赴任</div>
+                  <div class="text-[11px] text-[#5C5855] mt-0.5">保護者の単身赴任に伴う保育必要性の加点</div>
+                </div>
+              </div>
+              <span class="shrink-0 px-2 py-0.5 rounded bg-[#E8F1EE] text-[#2F6F5E] text-xs font-black">+2</span>
+            </label>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label class="flex items-start justify-between gap-2 p-3 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer transition">
+                <div class="flex items-start gap-2">
+                  <input type="checkbox" class="sim-check mt-0.5 rounded text-[#2F6F5E]" data-points="1" data-rankup="0" data-label="小規模保育等在籍中">
+                  <div>
+                    <div class="text-xs font-bold text-[#2C2A29]">小規模保育等在籍中（卒園前）</div>
+                    <div class="text-[11px] text-[#5C5855]">認可外(+3)と加点幅が異なる</div>
+                  </div>
+                </div>
+                <span class="shrink-0 px-2 py-0.5 rounded bg-[#E8F1EE] text-[#2F6F5E] text-xs font-black">+1</span>
+              </label>
+
+              <label class="flex items-start justify-between gap-2 p-3 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer transition">
+                <div class="flex items-start gap-2">
+                  <input type="checkbox" class="sim-check mt-0.5 rounded text-[#2F6F5E]" data-points="1" data-rankup="0" data-label="月2回以上の夜勤">
+                  <div>
+                    <div class="text-xs font-bold text-[#2C2A29]">父母いずれかの月2回以上夜勤</div>
+                    <div class="text-[11px] text-[#5C5855]">別紙「夜勤証明書」添付必須</div>
+                  </div>
+                </div>
+                <span class="shrink-0 px-2 py-0.5 rounded bg-[#E8F1EE] text-[#2F6F5E] text-xs font-black">+1</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              <label class="flex items-start justify-between gap-2 p-3 rounded-xl border border-[#F2D5CE] bg-[#FDF9F8] hover:bg-[#FBECE8] cursor-pointer transition">
+                <div class="flex items-start gap-2">
+                  <input type="checkbox" class="sim-check mt-0.5 rounded text-[#C86D51]" data-points="-1" data-rankup="0" data-label="認可園からの転園">
+                  <div>
+                    <div class="text-xs font-bold text-[#2C2A29]">認可園からの転園</div>
+                    <div class="text-[10px] text-[#78736E]">内定時、元の園は自動取消</div>
+                  </div>
+                </div>
+                <span class="shrink-0 px-1.5 py-0.5 rounded bg-[#FBECE8] text-[#C86D51] text-xs font-black">-1</span>
+              </label>
+
+              <label class="flex items-start justify-between gap-2 p-3 rounded-xl border border-[#F2D5CE] bg-[#FDF9F8] hover:bg-[#FBECE8] cursor-pointer transition">
+                <div class="flex items-start gap-2">
+                  <input type="checkbox" class="sim-check mt-0.5 rounded text-[#C86D51]" data-points="-1" data-rankup="0" data-label="65歳未満親族への預け">
+                  <div>
+                    <div class="text-xs font-bold text-[#2C2A29]">65歳未満親族預け</div>
+                    <div class="text-[10px] text-[#78736E]">親族等による保育状況</div>
+                  </div>
+                </div>
+                <span class="shrink-0 px-1.5 py-0.5 rounded bg-[#FBECE8] text-[#C86D51] text-xs font-black">-1</span>
+              </label>
+
+              <label class="flex items-start justify-between gap-2 p-3 rounded-xl border border-[#F2D5CE] bg-[#FDF9F8] hover:bg-[#FBECE8] cursor-pointer transition">
+                <div class="flex items-start gap-2">
+                  <input type="checkbox" class="sim-check mt-0.5 rounded text-[#C86D51]" data-points="-2" data-rankup="0" data-label="就労開始予定（内定等）">
+                  <div>
+                    <div class="text-xs font-bold text-[#2C2A29]">就労開始予定(内定)</div>
+                    <div class="text-[10px] text-[#78736E]">復職は翌月同一日迄に開始</div>
+                  </div>
+                </div>
+                <span class="shrink-0 px-1.5 py-0.5 rounded bg-[#FBECE8] text-[#C86D51] text-xs font-black">-2</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-[#2F6F5E] text-white rounded-2xl p-5 sm:p-6 shadow-sm">
+            <div class="text-xs font-bold uppercase tracking-wider text-[#C6DFD7]">SIMULATION RESULT</div>
+            <div class="mt-2 flex items-baseline gap-3">
+              <span class="text-sm font-medium">あなたの調整指数合計：</span>
+              <span id="sim-score-display" class="text-4xl font-black">±0</span>
+              <span class="text-sm font-bold">点</span>
+              <span id="sim-rankup-badge" class="hidden px-2.5 py-0.5 rounded-full bg-[#D99B26] text-white text-xs font-black">+1ランク優遇</span>
+            </div>
+            <p id="sim-advice-text" class="mt-3 text-xs sm:text-sm text-[#E8F1EE] leading-relaxed">
+              標準のフルタイム共働き世帯（Aランク・調整指数0）をベースとした状態です。激戦の1歳児枠では同点勝負（養育児童数・所得順）になりやすいため、受入枠の広い「三丁目こども園（8名）」「ラフ・クルー星川（8名）」を上位に組み込む戦略が有効です。
+            </p>
+          </div>
+
+          <div class="bg-white border border-[#E6E0D6] rounded-2xl p-5 space-y-3.5 shadow-sm">
+            <h3 class="text-sm font-black text-[#2C2A29]">⚠️ 保土ケ谷区申請で見落としやすい実務の4大注意点</h3>
+
+            <div class="border-l-4 border-[#2F6F5E] pl-3">
+              <div class="text-xs font-bold text-[#2C2A29]">1. 時短勤務中の就労証明書は「変更前の契約時間」を記載</div>
+              <p class="text-[11px] text-[#5C5855] mt-0.5 leading-relaxed">
+                育短制度利用中でも、ランク判定は変更前の雇用契約上の日数・時間（休憩含む拘束時間）で行われます。勤務先が時短後の時間を誤記すると不利になるため必ず提出前確認を。
+              </p>
+            </div>
+
+            <div class="border-l-4 border-[#D99B26] pl-3">
+              <div class="text-xs font-bold text-[#2C2A29]">2. マイナアプリ事前認証＆窓口必須ケース</div>
+              <p class="text-[11px] text-[#5C5855] mt-0.5 leading-relaxed">
+                オンライン申請にはマイナアプリの事前登録認証が必須。また「個別支援・医療的ケア児」「出生前申請」「転出予定なしの市外希望」はオンライン対象外で窓口申請が必要です。
+              </p>
+            </div>
+
+            <div class="border-l-4 border-[#C86D51] pl-3">
+              <div class="text-xs font-bold text-[#2C2A29]">3. 一次決定辞退・転園成立の不可逆ルール</div>
+              <p class="text-[11px] text-[#5C5855] mt-0.5 leading-relaxed">
+                4月一次利用決定を辞退すると申請全体が無効となり二次申請も原則不可。転園内定時は元の園が自動取消（辞退しても戻れない）になるため、通えない園は絶対に記入しないでください。
+              </p>
+            </div>
+
+            <div class="border-l-4 border-[#5C5855] pl-3">
+              <div class="text-xs font-bold text-[#2C2A29]">4. 認可外無償化上限の引き上げ（R8.10改定済）</div>
+              <p class="text-[11px] text-[#5C5855] mt-0.5 leading-relaxed">
+                令和8年10月利用分から、保育の必要性認定を受けた3〜5歳児の認可外無償化上限が<strong>月37,000円→40,300円</strong>へ引き上げられています（非課税世帯0〜2歳は月45,700円）。
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-schedule" class="scroll-mt-16 pb-10">
+      <div class="mb-6">
+        <span class="text-xs font-bold tracking-wider uppercase text-[#2F6F5E]">05 / SCHEDULE & ACTION CHECKLIST</span>
+        <h2 class="text-xl sm:text-2xl font-black text-[#2C2A29] mt-1">直近申請スケジュール（2026年12月基準）＆保活アクションリスト</h2>
+        <p class="mt-2 text-sm text-[#5C5855] leading-relaxed">
+          2026年12月14日現在は、「令和8年度途中入園（2月・3月）」「令和9年4月二次申請」「企業主導型への直接申込」の3窓口が重なる重要期です。締切日と実踏チェックリストを活用して漏れなく準備を進めましょう。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white border border-[#E6E0D6] rounded-2xl overflow-hidden shadow-sm">
+          <div class="px-5 py-4 bg-[#F3EFEA] border-b border-[#E6E0D6]">
+            <h3 class="text-sm sm:text-base font-bold text-[#2C2A29]">📅 申請区分別 スケジュール・締切一覧</h3>
+          </div>
+          <div class="overflow-x-auto custom-scroll">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#FAF8F5] border-b border-[#E6E0D6] text-[#5C5855] font-bold">
+                  <th class="py-3 px-3 whitespace-nowrap">申請区分</th>
+                  <th class="py-3 px-3 whitespace-nowrap">対象入所月</th>
+                  <th class="py-3 px-3 whitespace-nowrap">受付期間・締切日</th>
+                  <th class="py-3 px-3 whitespace-nowrap">結果通知目安</th>
+                  <th class="py-3 px-3">申請方法・注意点</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#E6E0D6]">
+                <tr class="bg-[#FFF8EB]/50">
+                  <td class="py-3 px-3 font-bold text-[#9A6715] whitespace-nowrap">R8年度 途中入園</td>
+                  <td class="py-3 px-3 font-bold whitespace-nowrap">令和9年2月入所</td>
+                  <td class="py-3 px-3 font-bold text-[#C86D51] whitespace-nowrap">受付中〜2027/1/8(金)必着</td>
+                  <td class="py-3 px-3 whitespace-nowrap">前月21日頃以降</td>
+                  <td class="py-3 px-3 text-[#5C5855]">郵送またはオンライン（23:59送信有効）。基準日は前々月末日</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-3 font-bold text-[#2C2A29] whitespace-nowrap">R8年度 途中入園</td>
+                  <td class="py-3 px-3 font-bold whitespace-nowrap">令和9年3月入所</td>
+                  <td class="py-3 px-3 whitespace-nowrap">2027/1/12(火)〜<strong>2/10(水)必着</strong></td>
+                  <td class="py-3 px-3 whitespace-nowrap">前月21日頃以降</td>
+                  <td class="py-3 px-3 text-[#5C5855]">年度末のため転居・退園に伴う空き変動あり</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-3 font-bold text-[#5C5855] whitespace-nowrap">R9年4月 一次申請</td>
+                  <td class="py-3 px-3 whitespace-nowrap">令和9年4月入所</td>
+                  <td class="py-3 px-3 text-[#78736E] whitespace-nowrap">受付終了（10/28締切）</td>
+                  <td class="py-3 px-3 font-bold text-[#2F6F5E] whitespace-nowrap">2027/1/19頃〜下旬発送</td>
+                  <td class="py-3 px-3 text-[#5C5855]">保留の場合は自動的に二次調整対象となる</td>
+                </tr>
+                <tr class="bg-[#E8F1EE]/40">
+                  <td class="py-3 px-3 font-bold text-[#2F6F5E] whitespace-nowrap">R9年4月 二次申請</td>
+                  <td class="py-3 px-3 font-bold whitespace-nowrap">令和9年4月入所</td>
+                  <td class="py-3 px-3 font-bold text-[#2F6F5E] whitespace-nowrap">2026/12/23(水)〜2027/2/2(火)必着</td>
+                  <td class="py-3 px-3 whitespace-nowrap">2027/3/4前後発送</td>
+                  <td class="py-3 px-3 text-[#5C5855]">原則マイナアプリ認証オンライン申請。一次希望園変更も2/2必着（出生前正式届出は2/10締切）</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-3 font-bold text-[#C86D51] whitespace-nowrap">企業主導型（直接）</td>
+                  <td class="py-3 px-3 whitespace-nowrap">2027年4月〜/随時</td>
+                  <td class="py-3 px-3 font-bold whitespace-nowrap">ぴーまんは12/1〜受付中</td>
+                  <td class="py-3 px-3 whitespace-nowrap">園より直接通知</td>
+                  <td class="py-3 px-3 text-[#5C5855]">認可園と併願可。個別見学と空き枠・保育料の直接確認を実施</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="p-4 bg-[#FAF8F5] border-t border-[#E6E0D6] text-xs text-[#5C5855] leading-relaxed">
+            <span class="font-bold text-[#2C2A29]">📞 相談窓口：</span>
+            保土ケ谷区役所こども家庭支援課 保育担当（保土ケ谷区川辺町2-9／TEL: <strong>045-334-6397</strong>）および同課の「保育・教育コンシェルジュ」にて希望順位や加点条件の事前相談が可能です。なお、R9年5月以降の途中入園は「希望月の前月5日必着」へ締切が早まります。
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white border border-[#E6E0D6] rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-base font-bold text-[#2C2A29]">✅ 今すぐ動くための実践チェックリスト</h3>
+              <span id="checklist-progress-text" class="text-xs font-black text-[#2F6F5E]">0 / 6 完了</span>
+            </div>
+            <div class="w-full bg-[#F3EFEA] rounded-full h-2 mb-4 overflow-hidden">
+              <div id="checklist-progress-bar" class="bg-[#2F6F5E] h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div class="space-y-2.5" id="action-checklist">
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer text-xs">
+                <input type="checkbox" class="action-check mt-0.5 rounded text-[#2F6F5E]">
+                <span class="text-[#2C2A29] leading-relaxed"><strong>優先園の見学予約：</strong>1歳狙いなら「ラフ・クルー星川」「三丁目こども園」、駅近負担減なら「にじいろ和田町」「スターチャイルド」へ連絡</span>
+              </label>
+
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer text-xs">
+                <input type="checkbox" class="action-check mt-0.5 rounded text-[#2F6F5E]">
+                <span class="text-[#2C2A29] leading-relaxed"><strong>土日祝・併願先の確保：</strong>小規模の「ベイキッズおりーぶ」や企業主導型の「ぴーまん和田町」「ぎんがむら上星川」の見学・枠確認</span>
+              </label>
+
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer text-xs">
+                <input type="checkbox" class="action-check mt-0.5 rounded text-[#2F6F5E]">
+                <span class="text-[#2C2A29] leading-relaxed"><strong>平日朝の通園ルート実踏：</strong>相鉄線踏切の開かずの時間帯や仏向町の坂道、閉園時間（三丁目18:30・ポポラー18時延長境目）の現実性を検証</span>
+              </label>
+
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer text-xs">
+                <input type="checkbox" class="action-check mt-0.5 rounded text-[#2F6F5E]">
+                <span class="text-[#2C2A29] leading-relaxed"><strong>勤務先へ就労証明書を依頼：</strong>育短勤務中の場合は「変更前の契約時間」が記載されているか必ず確認</span>
+              </label>
+
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer text-xs">
+                <input type="checkbox" class="action-check mt-0.5 rounded text-[#2F6F5E]">
+                <span class="text-[#2C2A29] leading-relaxed"><strong>マイナンバーカード＆マイナアプリ認証準備：</strong>電子証明書の有効期限確認とスマホ事前認証を年内に完了</span>
+              </label>
+
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-[#E6E0D6] hover:bg-[#FAF8F5] cursor-pointer text-xs">
+                <input type="checkbox" class="action-check mt-0.5 rounded text-[#2F6F5E]">
+                <span class="text-[#2C2A29] leading-relaxed"><strong>最新受入枠の確認と申請提出：</strong>1/8(2月途中)または12/23〜2/2(R9.4二次申請・1/19頃二次枠公表確認)の締切厳守</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-[#E6E0D6] py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-xs text-[#78736E] space-y-2">
+      <div class="font-bold text-[#5C5855]">データ出典・基準日について</div>
+      <p class="leading-relaxed">
+        本インタラクティブガイドは、2026年12月14日時点の横浜市・保土ケ谷区公式公表資料（令和8年度保土ケ谷区保育施設・事業一覧、令和8年12月1日時点受入可能数・入所待ち人数、令和9年4月入所一次受入可能数、給付認定及び利用調整基準）、福祉サービス第三者評価結果、企業主導型保育事業立入調査結果、および保護者口コミ情報をもとに構成しています。最新月の空き枠変動や詳細料金は必ず保土ケ谷区役所および各園へ直接ご確認ください。
+      </p>
+    </div>
+  </footer>
+
+  <div id="nursery-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+    <div class="bg-white border border-[#E6E0D6] rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto custom-scroll shadow-2xl">
+      <div class="sticky top-0 bg-white border-b border-[#E6E0D6] px-6 py-4 flex items-center justify-between z-10">
+        <div>
+          <span id="modal-type-badge" class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E8F1EE] text-[#2F6F5E]">認可保育所</span>
+          <h3 id="modal-title" class="text-lg sm:text-xl font-black text-[#2C2A29] mt-1">園名</h3>
+        </div>
+        <button type="button" id="close-modal-btn" class="w-9 h-9 rounded-full bg-[#F3EFEA] hover:bg-[#E6E0D6] text-[#2C2A29] font-bold flex items-center justify-center transition">
+          ✕
+        </button>
+      </div>
+      <div id="modal-body" class="p-6 space-y-5 text-sm">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const wadachoNurseries = [
+      {
+        id: "nijiiro",
+        name: "にじいろ保育園和田町",
+        shortName: "にじいろ和田町",
+        type: "認可保育所",
+        typeCode: "ninka",
+        area: "wada",
+        areaLabel: "和田1-15-3",
+        operator: "ライクキッズ株式会社",
+        walkMin: 1,
+        walkText: "徒歩1分",
+        ageRange: "57日〜5歳",
+        capacity: 30,
+        hoursWeekday: "7:00-20:00",
+        hoursSat: "7:00-18:00",
+        garden: "あり（専用園庭）",
+        parking: "なし",
+        hasParking: false,
+        late20: true,
+        vacancyTotal: 4,
+        vacancyAges: [0, 0, 0, 0, 3, 1],
+        vacancyText: "4名（4歳3, 5歳1）",
+        waitTotal: 9,
+        waitAges: [8, 1, 0, 0, 0, 0],
+        waitText: "9人（0歳8, 1歳1）",
+        r9Total: 9,
+        r9Ages: [3, 2, 0, 0, 1, 3],
+        r9Text: "9名（0歳3, 1歳2, 4歳1, 5歳3）",
+        rating: 0,
+        ratingText: "投稿極少（評価なし）",
+        auditBadge: "2026年11月 第三者評価受審済",
+        auditStatus: "good",
+        burdenTags: ["連絡帳アプリ(ICT)", "紙おむつ定額", "午睡シーツレンタル", "オンライン写真"],
+        summary: "駅徒歩1分の至近立地ながら専用園庭を完備。目の前を走る相鉄線の電車を間近に眺められる環境で、定員30名の少人数アットホーム保育と充実した省負担サービスが魅力。",
+        reviewsGood: "駅徒歩1分で通勤利便性が抜群。おむつ定額サービスや午睡シーツレンタル、連絡帳アプリなど共働き家庭の負担軽減サービスが充実。30名規模で異年齢の関わりや職員間連携が密。",
+        reviewsConcern: "主要な保護者口コミサイトでの単体レビュー投稿が極めて少ないため、ネット上の評判だけでは判断しづらい。",
+        auditDetail: "直近の2026年11月19日に福祉サービス第三者評価（株式会社ケアシステムズ）を受審・公表済みで、情報開示姿勢は良好。",
+        visitChecklist: [
+          "駐輪場・ベビーカー置き場のスペースと利用ルール",
+          "線路至近ゆえの防音・午睡（お昼寝）環境",
+          "2026年11月公表の第三者評価結果の詳細内容"
+        ]
+      },
+      {
+        id: "sanchome",
+        name: "三丁目こども園",
+        shortName: "三丁目こども園",
+        type: "認可保育所※1",
+        typeCode: "ninka",
+        area: "wada",
+        areaLabel: "星川3-5-19",
+        operator: "学校法人峰岡学園",
+        walkMin: 3,
+        walkText: "徒歩3分（星川10-11分）",
+        ageRange: "1歳〜5歳（0歳なし）",
+        capacity: 40,
+        hoursWeekday: "7:30-18:30",
+        hoursSat: "7:30-18:30",
+        garden: "あり",
+        parking: "なし（近隣CP多数）",
+        hasParking: false,
+        late20: false,
+        vacancyTotal: 0,
+        vacancyAges: [0, 0, 0, 0, 0, 0],
+        vacancyText: "0名",
+        waitTotal: 1,
+        waitAges: [0, 1, 0, 0, 0, 0],
+        waitText: "1人（1歳1）",
+        r9Total: 8,
+        r9Ages: [0, 8, 0, 0, 0, 0],
+        r9Text: "8名（1歳児新規8名）",
+        rating: 5.00,
+        ratingText: "★5.00（2件・保土ケ谷区上位）",
+        auditBadge: "口コミ★5.00・職員定着率高",
+        auditStatus: "excellent",
+        burdenTags: ["父母会なし", "連絡帳ICTシステム", "完全給食", "セキュリティカード"],
+        summary: "0歳児クラスがなく1歳児から全員新規スタートとなる定員40名の認可保育所。口コミ★5.00の圧倒的満足度と高い職員定着率が光るが、18:30閉園（延長なし）に注意。",
+        reviewsGood: "「開園時から退職する先生がほとんどいない」と評される高い職員定着率。子どもの主体性を尊重するのびのび保育で、父母会がなく保護者負担が少ない点も2025年11月口コミで全項目★5.0。",
+        reviewsConcern: "開所時間が7:30〜18:30で延長保育がないため、残業や電車遅延時のお迎えに厳しい制約がある。専用駐車場なし、時間帯により踏切が開かない場合あり。",
+        auditDetail: "2021年度に福祉サービス第三者評価を受審。保土ケ谷区一覧では認定こども園区分記載だが、園公式上は横浜市認可保育所。",
+        visitChecklist: [
+          "18:30閉園に間に合うお迎え体制・ファミリーサポート等の確保",
+          "踏切横断を含む平日朝夕の通園ルート実踏",
+          "おむつ・布団等の持ち物ルールと3歳以上給食費（月6,500円）"
+        ]
+      },
+      {
+        id: "ask",
+        name: "アスク和田町保育園",
+        shortName: "アスク和田町",
+        type: "認可保育所",
+        typeCode: "ninka",
+        area: "wada",
+        areaLabel: "和田1-13-1 1F",
+        operator: "株式会社日本保育サービス",
+        walkMin: 4,
+        walkText: "徒歩4分",
+        ageRange: "57日〜5歳",
+        capacity: 60,
+        hoursWeekday: "7:00-21:00",
+        hoursSat: "7:00-19:00",
+        garden: "あり（約100㎡）",
+        parking: "なし",
+        hasParking: false,
+        late20: true,
+        vacancyTotal: 0,
+        vacancyAges: [0, 0, 0, 0, 0, 0],
+        vacancyText: "0名",
+        waitTotal: 17,
+        waitAges: [14, 1, 2, 0, 0, 0],
+        waitText: "17人（0歳14, 1歳1, 2歳2）",
+        r9Total: 11,
+        r9Ages: [6, 4, 1, 0, 0, 0],
+        r9Text: "11名（0歳6, 1歳4, 2歳1）",
+        rating: 3.50,
+        ratingText: "★3.50（6件・2025年12月★2.0）",
+        auditBadge: "2025年12月口コミで運営指摘あり",
+        auditStatus: "caution",
+        burdenTags: ["平日21時対応", "英語・体操・リトミック", "連絡用アプリ", "持参荷物少なめ"],
+        summary: "エリア最長の平日21時・土曜19時対応と駅徒歩4分の好立地、専門講師の英語・体操・リトミックが魅力。一方、2025年12月投稿の口コミで行事運営や怪我の報告漏れが指摘されており現地確認が必須。",
+        reviewsGood: "夜21時まで預けられる安心感と、共働き家庭に配慮した持参荷物の少なさ。約100㎡の園庭での野菜栽培・カブトムシ飼育や、0歳児からの積極的な公園散歩、英語・体操教室が充実。",
+        reviewsConcern: "2025年12月投稿（2025年入学）で★2.0の厳しい評価。雨天時の遠足や運動会の段取り・撮影ルール不徹底、万国旗制作の丸投げ感、感染症基準の厳しさに反して園内での擦り傷・怪我の報告漏れが度々発生と指摘。",
+        auditDetail: "H29年度第三者評価（満足計96%）でも、施設設備・不審者侵入対策・ケガ発生時の説明対応や全職員の言葉かけの一貫性が課題とされていた。",
+        visitChecklist: [
+          "現在の職員定着状況とクラス担任体制",
+          "園内での擦り傷・怪我発生時の保護者への報告フロー",
+          "行事の保護者参加・制作物負担とオムツサブスク有無"
+        ]
+      },
+      {
+        id: "starchild",
+        name: "スターチャイルド ≪和田町ナーサリー≫",
+        shortName: "スターチャイルド和田町",
+        type: "認可保育所",
+        typeCode: "ninka",
+        area: "bukko",
+        areaLabel: "仏向町119",
+        operator: "ヒューマンスターチャイルド株式会社",
+        walkMin: 4,
+        walkText: "徒歩4分",
+        ageRange: "57日〜5歳",
+        capacity: 60,
+        hoursWeekday: "7:00-20:00",
+        hoursSat: "7:00-18:00",
+        garden: "あり（160.56㎡）",
+        parking: "なし",
+        hasParking: false,
+        late20: true,
+        vacancyTotal: 3,
+        vacancyAges: [0, 0, 0, 1, 0, 2],
+        vacancyText: "3名（3歳1, 5歳2）",
+        waitTotal: 23,
+        waitAges: [15, 7, 1, 0, 0, 0],
+        waitText: "23人（0歳15, 1歳7, 2歳1）",
+        r9Total: 10,
+        r9Ages: [6, 2, 2, 0, 0, 0],
+        r9Text: "10名（0歳6, 1歳2, 2歳2）",
+        rating: 0,
+        ratingText: "投稿極少（乳児待機23人）",
+        auditBadge: "2021年開園・第三者評価受審済",
+        auditStatus: "good",
+        burdenTags: ["2021年開園綺麗", "体操・英語指導", "コット・バスタオル敷き", "自園調理給食"],
+        summary: "2021年4月開園の清潔な木目調園舎と160㎡超の園庭を備え、待ち人数23人と乳児人気が高い認可園。専門講師による体操・英語指導や省負担な午睡仕様も特徴。",
+        reviewsGood: "園舎が新しく清潔感があり、玄関から見える自園調理の給食室や広い園庭、専門講師の体操・英語指導が人気。系列分析でも新設園は保護者や子どもとの関わりが積極的と評価。",
+        reviewsConcern: "開園から日が浅く和田町ナーサリー単体の口コミ投稿がほぼ見当たらない。系列全体では「園長によって雰囲気が左右される」「行事前の業務負担」といった声もあるため現地確認が重要。",
+        auditDetail: "NPO法人よこはま地域福祉研究センターによる福祉サービス第三者評価を受審済み。運営法人はホワイト企業認定を継続取得。",
+        visitChecklist: [
+          "園長先生および現場保育士の雰囲気・コミュニケーション",
+          "ICT（コドモン）・おむつサブスクの当園での導入状況",
+          "駐輪場・ベビーカー置き場の有無と利用条件"
+        ]
+      },
+      {
+        id: "popolar",
+        name: "ポポラー横浜和田町園",
+        shortName: "ポポラー横浜和田町",
+        type: "認可保育所",
+        typeCode: "ninka",
+        area: "bukko",
+        areaLabel: "仏向町845-15",
+        operator: "株式会社タスク・フォース",
+        walkMin: 7,
+        walkText: "徒歩5〜10分（表記幅あり）",
+        ageRange: "57日〜5歳",
+        capacity: 60,
+        hoursWeekday: "7:00-20:00",
+        hoursSat: "7:00-20:00",
+        garden: "あり",
+        parking: "要確認（区なし/園あり）",
+        hasParking: true,
+        late20: true,
+        vacancyTotal: 0,
+        vacancyAges: [0, 0, 0, 0, 0, 0],
+        vacancyText: "0名",
+        waitTotal: 9,
+        waitAges: [7, 2, 0, 0, 0, 0],
+        waitText: "9人（0歳7, 1歳2）",
+        r9Total: 17,
+        r9Ages: [6, 2, 2, 1, 5, 1],
+        r9Text: "17名（0歳6, 1歳2, 2歳2, 3歳1, 4歳5, 5歳1）",
+        rating: 3.00,
+        ratingText: "★3.00（1件・2025年9月投稿）",
+        auditBadge: "手ぶら登園・土曜20時対応",
+        auditStatus: "neutral",
+        burdenTags: ["手ぶら登園(おむつ)", "朝食・夕食オプション", "土曜20時まで", "ダンス・空手・英会話"],
+        summary: "土曜20時対応、おむつサブスク「手ぶら登園」、希望者向け朝・夕食オプション、ダンス・空手・英会話など共働き支援メニューが極めて豊富。R9.4受入枠も計17名と広い。",
+        reviewsGood: "2025年9月口コミで「子どもが楽しく通園」「叱る時はしっかり叱る先生が多い」「インターホン施錠が安心」「夕飯対応が柔軟で父母会もない」と利便性と安心感が評価。",
+        reviewsConcern: "駅や自宅から遠く坂道も含め送り迎えが大変（アクセス★2）、園内で走り回る子が多く乳児連れや妊婦にぶつかるなどメリハリ不足を感じる、一部保護者のマナー、運動会が園実施ではなかったとの指摘。",
+        auditDetail: "2023年度に第三者評価（株式会社ミライ・シア）を受審。保育標準時間が7:00-18:00設定のため、18時以降は延長保育料が発生する点に注意。",
+        visitChecklist: [
+          "和田町駅からの実際の徒歩時間と坂道の負担感",
+          "保育室内の子どもたちの落ち着き・安全管理の様子",
+          "駐車場の利用条件と18:00〜20:00の延長保育料金"
+        ]
+      },
+      {
+        id: "roughcrew",
+        name: "ラフ・クルー星川保育園",
+        shortName: "ラフ・クルー星川",
+        type: "認可保育所",
+        typeCode: "ninka",
+        area: "wada",
+        areaLabel: "和田2-3-3 2F",
+        operator: "株式会社コミニティハウス",
+        walkMin: 5.5,
+        walkText: "徒歩5〜6分（星川6-7分）",
+        ageRange: "57日〜5歳",
+        capacity: 80,
+        hoursWeekday: "7:00-20:00",
+        hoursSat: "7:00-19:00",
+        garden: "あり（1F芝生築山）",
+        parking: "あり（完備）",
+        hasParking: true,
+        late20: true,
+        vacancyTotal: 7,
+        vacancyAges: [0, 0, 1, 1, 2, 3],
+        vacancyText: "7名（2歳1, 3歳1, 4歳2, 5歳3）",
+        waitTotal: 4,
+        waitAges: [4, 0, 0, 0, 0, 0],
+        waitText: "4人（0歳4）",
+        r9Total: 18,
+        r9Ages: [7, 8, 0, 0, 1, 2],
+        r9Text: "18名（0歳7, 1歳8, 4歳1, 5歳2）",
+        rating: 4.45,
+        ratingText: "★4.45（3件・2023年★5.0）",
+        auditBadge: "総合力No.1候補・駐車場完備",
+        auditStatus: "excellent",
+        burdenTags: ["駐車場完備", "和田町・星川2駅利用", "父母会任意", "食育・料理体験充実"],
+        summary: "R8.12空き(7名)・R9.4受入枠(18名)ともにエリア最大規模でありながら、口コミ★4.45・駐車場完備・2駅利用可とバランス抜群。2歳児途中入園や1歳児新規入園の最重要ターゲット。",
+        reviewsGood: "「子どもが保育園に行きたがる安心感」「どの先生も話しやすい」「急な時間変更・欠席連絡対応が早い」「駐車場・バス停・駅どれも使いやすい」「味噌・うどん作り等の食育や英語が充実」「セキュリティ厳格」。",
+        reviewsConcern: "1階園庭はややコンパクトで公園遊びが多い点、駅徒歩5〜6分のため朝の通勤ダッシュはやや大変という声、過去口コミでは職員異動による雰囲気変化への言及あり。",
+        auditDetail: "2021年度・2024年度に第三者評価を受審。コーナー環境・考えさせる問いかけ・常設ランチルーム・職員研修の高さが公的にも評価されている。",
+        visitChecklist: [
+          "駐車場の台数・送迎時の利用ルール",
+          "おむつサブスク・連絡アプリの最新導入状況",
+          "1階園庭および2階ランチルームの雰囲気"
+        ]
+      },
+      {
+        id: "wadaaijien",
+        name: "幼保連携型認定こども園 和田愛児園",
+        shortName: "和田愛児園",
+        type: "認定こども園",
+        typeCode: "kodomo",
+        area: "wada",
+        areaLabel: "和田2-16-13",
+        operator: "社会福祉法人ピアッツァ",
+        walkMin: 7.5,
+        walkText: "徒歩7〜8分",
+        ageRange: "5か月〜5歳",
+        capacity: 141,
+        hoursWeekday: "7:30-19:00",
+        hoursSat: "7:30-18:30",
+        garden: "あり（575㎡＋裏山）",
+        parking: "あり",
+        hasParking: true,
+        late20: false,
+        vacancyTotal: 1,
+        vacancyAges: [1, 0, 0, 0, 0, 0],
+        vacancyText: "1名（0歳1）",
+        waitTotal: 32,
+        waitAges: [19, 9, 2, 1, 1, 0],
+        waitText: "32人（0歳19, 1歳9, 2歳2, 他2）",
+        r9Total: 0,
+        r9Ages: [0, 0, 0, 0, 0, 0],
+        r9Text: "区公式最新PDF要確認",
+        rating: 3.80,
+        ratingText: "★3.80（5件・2009-14年入学旧情報）",
+        auditBadge: "裏山自然保育・2024年こども園移行",
+        auditStatus: "neutral",
+        burdenTags: ["裏山・泥んこ保育", "駐車場あり", "5か月〜受入", "1号+預かり保育枠あり"],
+        summary: "1952年開設・2024年4月に認定こども園へ移行した大規模園。敷地1,468㎡＋園庭＋裏山環境での自然体験が最大の魅力。生後5か月〜受入で、待ち人数はエリア最多の32人。",
+        reviewsGood: "過去口コミでは「裸足・泥んこ保育、裏山遊び、跳び箱・マット・年長スイミングでたくましく育つ」「親が休みの日に預けても気を使わなくてよい温かい雰囲気」が高評価。",
+        reviewsConcern: "掲載口コミ5件は全て2009〜2014年入学（こども園移行前）の古い情報。当時は「駅からやや遠い」「裏山アスレチックの老朽化」「中間層職員の少なさ」が挙げられていた。",
+        auditDetail: "2024年4月の幼保連携型認定こども園移行後に設備・保育方針が更新されている可能性が高いため、最新の第三者評価と現地見学が不可欠。3歳以上は1号認定＋横浜市型預かり保育も検討可。",
+        visitChecklist: [
+          "認定こども園移行後の最新保育方針・裏山設備の安全状態",
+          "おむつ運用（レンタル布おむつ/紙おむつ可否）と最新諸費用",
+          "令和9年4月入所の年齢別受入可能数（区公式最新PDF）"
+        ]
+      },
+      {
+        id: "olive",
+        name: "ベイキッズ おりーぶ保育園",
+        shortName: "ベイキッズおりーぶ",
+        type: "小規模保育（0〜2歳）",
+        typeCode: "shokibo",
+        area: "bukko",
+        areaLabel: "仏向町845-1",
+        operator: "NPO法人ベイキッズ",
+        walkMin: 6.5,
+        walkText: "徒歩5〜8分",
+        ageRange: "57日〜2歳",
+        capacity: 10,
+        hoursWeekday: "7:30-19:00",
+        hoursSat: "7:30-18:30",
+        garden: "記載なし（近隣公園）",
+        parking: "なし",
+        hasParking: false,
+        late20: false,
+        vacancyTotal: 0,
+        vacancyAges: [0, 0, 0, 0, 0, 0],
+        vacancyText: "0名",
+        waitTotal: 7,
+        waitAges: [5, 2, 0, 0, 0, 0],
+        waitText: "7人（0歳5, 1歳2）",
+        r9Total: 4,
+        r9Ages: [2, 2, 0, 0, 0, 0],
+        r9Text: "4名（0歳2, 1歳2）",
+        rating: 0,
+        ratingText: "口コミ投稿0件",
+        auditBadge: "卒園連携枠5名（定員4名超）",
+        auditStatus: "excellent",
+        burdenTags: ["定員10名手厚い保育", "卒園連携枠5名確保", "他園希望も+1ランク優遇", "食育・クッキング"],
+        summary: "定員10名を保育士6名・調理員2名で見守る家庭的な小規模認可園。2歳児定員4名に対し、卒園連携枠が計5名（ラフ・クルー星川4名・アスク和田町1名）あり「3歳の壁」に極めて強い。",
+        reviewsGood: "少人数ならではの家庭的な目配りと野菜栽培・クッキング等の食育。2歳卒園後も駅徒歩圏の認可園へ優先移行しやすく、他園を希望する場合も横浜市卒園児優遇（+1ランク＆調整指数+5）が得られる。",
+        reviewsConcern: "インターネット上の保護者口コミ投稿が0件であるため、保育室の広さや雰囲気は見学での確認が必須。標準時間は8:00-19:00（7:30-8:00は延長）。",
+        auditDetail: "卒園後連携枠の充足率が125%（定員4名に対し連携5名）とエリア内でも特に恵まれた出口設計を持つ小規模園。",
+        visitChecklist: [
+          "おむつ・午睡布団の持ち物ルールとサブスク有無",
+          "近隣公園への散歩ルートと室内遊び環境",
+          "朝7:30〜8:00の延長保育利用時の手続き・料金"
+        ]
+      },
+      {
+        id: "pman",
+        name: "ぴーまん保育園 和田町",
+        shortName: "ぴーまん和田町",
+        type: "企業主導型（認可外）",
+        typeCode: "kigyo",
+        area: "wada",
+        areaLabel: "和田1-18-33 1F",
+        operator: "エフィラグループ株式会社",
+        walkMin: 3.5,
+        walkText: "徒歩3〜4分（上星川9分）",
+        ageRange: "園直接確認（定員19名）",
+        capacity: 19,
+        hoursWeekday: "7:00-20:00",
+        hoursSat: "7:00-20:00（日祝開所）",
+        garden: "記載なし",
+        parking: "なし",
+        hasParking: false,
+        late20: true,
+        vacancyTotal: 0,
+        vacancyAges: [0, 0, 0, 0, 0, 0],
+        vacancyText: "園直接確認（R9募集開始）",
+        waitTotal: 0,
+        waitAges: [0, 0, 0, 0, 0, 0],
+        waitText: "直接申込制（認可併願可）",
+        r9Total: 0,
+        r9Ages: [0, 0, 0, 0, 0, 0],
+        r9Text: "2027年度募集受付中",
+        rating: 0,
+        ratingText: "投稿極少（直接申込制）",
+        auditBadge: "土日祝開所・R5立入指摘→改善済",
+        auditStatus: "caution",
+        burdenTags: ["土日祝も7-20時開所", "認可園と併願可能", "有償64h以上で翌年+3加点", "無償化上限40,300円"],
+        summary: "朝7時〜夜20時まで土日祝も開所する定員19名の企業主導型保育。シフト勤務家庭や認可園保留対策（有償月64時間以上利用で翌年調整指数+3）として戦略的価値が高い。",
+        reviewsGood: "土日祝日開所・20時対応という認可園にはない柔軟性と、区役所申請とは別枠で直接申し込める併願のしやすさ。2026年12月1日より2027年度募集開始済み。",
+        reviewsConcern: "利用者側の口コミ投稿が極めて少なく、2026年11月時点でも園長・保育士求人が掲載されているため職員体制の確認が必要。",
+        auditDetail: "令和5年8月16日の立入調査で「保育従事者数の配置」「自園調理員の配置」の2点で文書指摘（令和5年10月11日改善報告書提出済）。",
+        visitChecklist: [
+          "現在の保育士・調理員の配置体制とシフトの安定性",
+          "地域枠と企業枠の月額保育料・延長料・無償化適用条件",
+          "おむつ・布団・食事等の持ち物ルール（書面確認推奨）"
+        ]
+      }
+    ];
+
+    const surroundingNurseries = [
+      { area: "星川", name: "認定こども園 星川ルーナ", type: "認定こども園", access: "星川徒歩5分", cap: "120名 / 57日〜", hours: "7:00-21:00 / 土19:00・駐車場あり", vac: "0名", wait: "121人（0歳96, 1歳19）", r9: "21名（総数）", note: "エリア最激戦の人気園。夜21時＆駐車場完備", hasParking: true },
+      { area: "星川", name: "認定こども園 りとるルーナ", type: "認定こども園", access: "星川徒歩5分・和田町徒歩9分", cap: "50名 / 1歳〜", hours: "7:00-20:00 / 土19:00・駐車場あり", vac: "0名", wait: "11人（1歳7, 2歳3）", r9: "区PDF要確認", note: "星川ルーナ隣接。1歳児スタート", hasParking: true },
+      { area: "星川", name: "まなびの森 星川こども園", type: "認定こども園", access: "星川徒歩5分・和田町徒歩圏", cap: "100名 / 57日〜", hours: "7:00-20:00 / 土18:00・駐車場あり", vac: "確認外※1", wait: "28人（0歳22, 1歳1）", r9: "20名（0歳6, 1歳14）", note: "1歳枠14名。★5.0（2020年：オムツ定額・広園庭）※旧口コミ賛否あり", hasParking: true },
+      { area: "星川", name: "GENKIDS星川保育園", type: "認可保育所", access: "星川徒歩3分", cap: "50名 / 57日〜", hours: "7:00-21:00 / 土18:00・駐車場なし", vac: "確認外※1", wait: "47人（0歳41, 1歳5）", r9: "13名（0歳6, 1歳4, 他3）", note: "駅近マンション1F・夜21時対応", hasParking: false },
+      { area: "星川", name: "合歓の木保育園", type: "認可保育所", access: "星川徒歩10分・天王町徒歩10分", cap: "90名 / 57日〜", hours: "7:00-20:00 / 土18:00・駐車場あり", vac: "確認外※1", wait: "18人（0歳15, 1歳1, 2歳2）", r9: "25名（0歳6, 1歳8, 2歳4, 他7）", note: "英語・体操・リトミック等学習両立。駐車場あり", hasParking: true },
+      { area: "星川", name: "星川もえぎ保育園", type: "認可保育所", access: "星川徒歩4分", cap: "47名 / 57日〜", hours: "7:00-20:00 / 土7:30-18:30・駐車場なし", vac: "確認外※1", wait: "12人（0歳10, 1歳2）", r9: "13名（0歳4, 1歳5, 2歳2, 他2）", note: "閑静なマンション内・異年齢保育", hasParking: false },
+      { area: "星川", name: "明神台保育園", type: "認可保育所", access: "星川徒歩10〜12分・和田町徒歩16分", cap: "121名 / 6か月〜", hours: "7:00-19:30 / 土18:00・駐車場あり", vac: "確認外※1", wait: "13人（0歳13）", r9: "27名（0歳9, 1歳13, 他5）", note: "★5.00（4件）。緑豊かな環境・1歳枠13名", hasParking: true },
+      { area: "星川", name: "おれんじハウス星川保育園", type: "小規模保育", access: "星川徒歩1分", cap: "12名 / 57日〜2歳", hours: "7:30-19:00 / 土19:00・駐車場なし", vac: "0名", wait: "5人（0歳5）", r9: "7名（0歳2, 1歳4, 2歳1）", note: "医療的ケア児対応・看護師配置のインクルーシブ保育", hasParking: false },
+      { area: "星川", name: "ばばほいくしつ星川", type: "小規模保育", access: "星川徒歩2分（星天qlay）", cap: "12名 / 4か月〜2歳", hours: "7:30-19:00 / 土19:00・駐車場なし", vac: "1名（2歳1）", wait: "6人（0歳6）", r9: "4名（0歳3, 1歳1）", note: "2歳空きあり。連携先にスターチャイルド和田町等4園", hasParking: false },
+      { area: "星川", name: "みんなのみらい星川園", type: "企業主導型（認可外）", access: "星川エリア（川辺町32-5）", cap: "19名", hours: "園直接確認", vac: "園直接確認", wait: "直接申込制", r9: "園直接確認", note: "絵本×自然が特色。R5立入調査で配置指摘→改善報告済", hasParking: false },
+      { area: "上星川", name: "にじいろ保育園上星川", type: "認可保育所", access: "上星川徒歩5分", cap: "50名 / 57日〜", hours: "7:00-20:00 / 土18:00・駐車場なし", vac: "2名（5歳2）", wait: "37人（0歳27, 1歳8）", r9: "10名（0歳6, 1歳2, 2歳2）", note: "★5.00（1件・2023年投稿）。先生明るく好評。坂道やや急", hasParking: false },
+      { area: "上星川", name: "エルアンジュ保育園（本・分）", type: "認可保育所", access: "上星川徒歩5分", cap: "70名（本50+分20） / 57日〜", hours: "7:00-20:00 / 土18:00・駐車場なし", vac: "1名（5歳1）", wait: "確認外", r9: "14名（0歳8, 1歳4, 2歳2）", note: "0・1歳は分園。R5指導監査で文書指摘あり", hasParking: false },
+      { area: "上星川", name: "ぎんがむら保育園 かみほしかわ", type: "企業主導型（認可外）", access: "上星川徒歩3〜5分・和田町徒歩14分", cap: "17名 / 0〜2歳", hours: "7:00-18:00（延長20:00）/ 土日祝開所", vac: "園直接確認", wait: "直接申込制", r9: "園直接確認", note: "管理栄養士・調理員3名。R5立入調査で配置・保育指摘なし", hasParking: false },
+      { area: "峰岡・常盤台", name: "認定こども園 峯岡幼稚園", type: "認定こども園", access: "星川徒歩12分（峰岡）", cap: "75名 / 1歳〜", hours: "7:30-18:30 / 土15:30・駐車場なし※3", vac: "14名（3歳4, 4歳4, 5歳6）", wait: "2人（1歳2）", r9: "23名（総数）", note: "特定保育料あり。R7監査で個別支援計画未作成指摘→改善済", hasParking: false },
+      { area: "峰岡・常盤台", name: "ひかりの風保育園", type: "認可保育所", access: "バス停ひじりが丘徒歩1分（常盤台）", cap: "60名 / 57日〜", hours: "7:00-20:00 / 土7:15-18:15・駐車場あり", vac: "4名（3歳1, 4歳2, 5歳1）", wait: "52人（0歳38, 1歳9, 2歳5）", r9: "18名（0歳6, 1歳2, 2歳2, 3歳5, 他3）", note: "駐車場完備。2016年入学の古い口コミ2件（★2〜3）で指導方針に懸念", hasParking: true },
+      { area: "峰岡・常盤台", name: "認定こども園 森のルーナ", type: "認定こども園", access: "バス停国大正門前徒歩5分（常盤台）", cap: "60名 / 57日〜", hours: "7:00-20:00 / 土19:00※4・駐車場あり", vac: "3名（5歳3）", wait: "44人（0歳33, 1歳7, 2歳3, 3歳1）", r9: "区PDF要確認", note: "駐車場完備。土曜は星川ルーナで共同保育", hasParking: true },
+      { area: "峰岡・常盤台", name: "認定こども園 育和幼稚園", type: "認定こども園", access: "羽沢横浜国大徒歩10分・バス停3分", cap: "60名 / 1歳〜", hours: "7:30-18:30 / 土18:30・駐車場あり", vac: "27名（3歳4, 4歳11, 5歳12）", wait: "7人（1歳6, 2歳1）", r9: "区PDF要確認", note: "区内屈指の幼児クラス空き枠。駐車場完備", hasParking: true }
+    ];
+
+    function wrapLabel(label, maxLen = 16) {
+      if (label.length <= maxLen) return label;
+      const lines = [];
+      for (let i = 0; i < label.length; i += maxLen) {
+        lines.push(label.slice(i, i + maxLen));
+      }
+      return lines;
+    }
+
+    let supplyChart = null;
+    let posChart = null;
+
+    const ageInsights = {
+      all: "全年齢合計では、ラフ・クルー星川保育園がR8.12空き7名・R9.4枠18名と圧倒的な受け皿を持つ一方、和田愛児園（待ち32人）やスターチャイルド和田町（待ち23人）に待機が集中しています。",
+      "0": "0歳児クラスはR8.12空きが和田愛児園の1名のみで、待ち人数は和田愛児園(19)・スターチャイルド(15)・アスク(14)に偏っています。R9.4枠は7園計30名開くため、待ちの少ないラフ・クルー星川(待ち4)等との併願が有効です。",
+      "1": "最難関の1歳児クラスはR8.12空き0名ですが、R9.4入所では0歳クラスがない「三丁目こども園（新規8名）」と「ラフ・クルー星川（8名・待ち0人）」に大きな突破口があります。",
+      "2": "2歳児クラスはR8.12時点でラフ・クルー星川保育園に1名の途中空きが存在します。R9.4受入枠はスターチャイルド(2名)・ポポラー(2名)・アスク(1名)に分散しています。",
+      "3to5": "3〜5歳児クラスは待ち人数がほぼ0人で、R8.12時点でラフ・クルー星川(計6名空き)・にじいろ和田町(計4名空き)・スターチャイルド(計3名空き)に現実的な途中入園枠があります。"
+    };
+
+    function getAgeDataset(ageKey) {
+      const targetNurseries = wadachoNurseries.filter(n => n.id !== "pman");
+      const labels = targetNurseries.map(n => wrapLabel(n.shortName, 16));
+      const vacData = [];
+      const waitData = [];
+      const r9Data = [];
+
+      targetNurseries.forEach(n => {
+        if (ageKey === "all") {
+          vacData.push(n.vacancyTotal);
+          waitData.push(n.waitTotal);
+          r9Data.push(n.r9Total);
+        } else if (ageKey === "3to5") {
+          vacData.push(n.vacancyAges[3] + n.vacancyAges[4] + n.vacancyAges[5]);
+          waitData.push(n.waitAges[3] + n.waitAges[4] + n.waitAges[5]);
+          r9Data.push(n.r9Ages[3] + n.r9Ages[4] + n.r9Ages[5]);
+        } else {
+          const idx = parseInt(ageKey, 10);
+          vacData.push(n.vacancyAges[idx]);
+          waitData.push(n.waitAges[idx]);
+          r9Data.push(n.r9Ages[idx]);
+        }
+      });
+
+      return { labels, vacData, waitData, r9Data };
+    }
+
+    function initSupplyDemandChart() {
+      const ctx = document.getElementById("supplyDemandChart").getContext("2d");
+      const initial = getAgeDataset("all");
+
+      supplyChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: initial.labels,
+          datasets: [
+            {
+              label: "R8.12空き数",
+              data: initial.vacData,
+              backgroundColor: "#2F6F5E",
+              borderRadius: 4
+            },
+            {
+              label: "R9.4受入可能数",
+              data: initial.r9Data,
+              backgroundColor: "#D99B26",
+              borderRadius: 4
+            },
+            {
+              label: "R8.12待ち人数(延べ)",
+              data: initial.waitData,
+              backgroundColor: "#C86D51",
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: "index",
+            intersect: false
+          },
+          plugins: {
+            legend: {
+              position: "top",
+              labels: {
+                boxWidth: 12,
+                font: { size: 11, family: "'Noto Sans JP', sans-serif" }
+              }
+            },
+            tooltip: {
+              backgroundColor: "#2C2A29",
+              titleFont: { size: 12, family: "'Noto Sans JP', sans-serif" },
+              bodyFont: { size: 11, family: "'Noto Sans JP', sans-serif" },
+              callbacks: {
+                label: function(context) {
+                  return `${context.dataset.label}: ${context.parsed.y}名`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                font: { size: 10, family: "'Noto Sans JP', sans-serif" },
+                color: "#5C5855"
+              }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: "#F3EFEA" },
+              ticks: {
+                stepSize: 5,
+                font: { size: 11, family: "'Noto Sans JP', sans-serif" },
+                color: "#5C5855",
+                callback: v => v + "名"
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function initPositioningChart() {
+      const ctx = document.getElementById("positioningChart").getContext("2d");
+
+      const ninkaPoints = [];
+      const kodomoPoints = [];
+      const otherPoints = [];
+
+      wadachoNurseries.forEach(n => {
+        const pt = {
+          x: n.walkMin,
+          y: n.id === "wadaaijien" ? 12 : (n.id === "pman" ? 4 : n.r9Total),
+          r: Math.max(7, Math.sqrt(n.capacity) * 1.9),
+          nursery: n
+        };
+        if (n.typeCode === "ninka") ninkaPoints.push(pt);
+        else if (n.typeCode === "kodomo") kodomoPoints.push(pt);
+        else otherPoints.push(pt);
+      });
+
+      posChart = new Chart(ctx, {
+        type: "bubble",
+        data: {
+          datasets: [
+            {
+              label: "認可保育所",
+              data: ninkaPoints,
+              backgroundColor: "rgba(47, 111, 94, 0.78)",
+              borderColor: "#2F6F5E",
+              borderWidth: 1.5
+            },
+            {
+              label: "認定こども園",
+              data: kodomoPoints,
+              backgroundColor: "rgba(217, 155, 38, 0.78)",
+              borderColor: "#D99B26",
+              borderWidth: 1.5
+            },
+            {
+              label: "小規模・企業主導型",
+              data: otherPoints,
+              backgroundColor: "rgba(200, 109, 81, 0.78)",
+              borderColor: "#C86D51",
+              borderWidth: 1.5
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: function(event, elements) {
+            if (elements.length > 0) {
+              const el = elements[0];
+              const dataset = posChart.data.datasets[el.datasetIndex];
+              const pt = dataset.data[el.index];
+              if (pt && pt.nursery) {
+                openNurseryModal(pt.nursery.id);
+              }
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#2C2A29",
+              titleFont: { size: 12, family: "'Noto Sans JP', sans-serif" },
+              bodyFont: { size: 11, family: "'Noto Sans JP', sans-serif" },
+              callbacks: {
+                title: function(items) {
+                  return items[0].raw.nursery.name;
+                },
+                label: function(ctx) {
+                  const n = ctx.raw.nursery;
+                  return [
+                    `アクセス: 和田町駅 ${n.walkText}`,
+                    `定員: ${n.capacity}名 / R9.4枠: ${n.r9Text}`,
+                    `R8.12空き: ${n.vacancyText}`,
+                    `クリックで詳細カルテを表示`
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              min: 0,
+              max: 9.5,
+              title: {
+                display: true,
+                text: "和田町駅からの徒歩分数（左ほど駅近）",
+                font: { size: 11, family: "'Noto Sans JP', sans-serif" },
+                color: "#5C5855"
+              },
+              grid: { color: "#F3EFEA" },
+              ticks: {
+                callback: v => v + "分",
+                font: { size: 10 }
+              }
+            },
+            y: {
+              min: 0,
+              max: 22,
+              title: {
+                display: true,
+                text: "R9.4受入可能枠数（目安）",
+                font: { size: 11, family: "'Noto Sans JP', sans-serif" },
+                color: "#5C5855"
+              },
+              grid: { color: "#F3EFEA" },
+              ticks: {
+                callback: v => v + "名",
+                font: { size: 10 }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    let currentWadachoFilter = "all";
+    let currentWadachoArea = "all";
+    let currentWadachoSort = "walk";
+
+    function renderWadachoSection() {
+      let filtered = wadachoNurseries.filter(n => {
+        if (currentWadachoArea !== "all" && n.area !== currentWadachoArea) return false;
+        if (currentWadachoFilter === "hasVacancy") return n.vacancyTotal > 0;
+        if (currentWadachoFilter === "age1Target") return n.r9Ages[1] >= 4;
+        if (currentWadachoFilter === "parking") return n.hasParking;
+        if (currentWadachoFilter === "late") return n.late20;
+        if (currentWadachoFilter === "highRating") return n.rating >= 4.0;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (currentWadachoSort === "walk") return a.walkMin - b.walkMin;
+        if (currentWadachoSort === "r9") return b.r9Total - a.r9Total;
+        if (currentWadachoSort === "vacancy") return b.vacancyTotal - a.vacancyTotal;
+        if (currentWadachoSort === "rating") return b.rating - a.rating;
+        return 0;
+      });
+
+      document.getElementById("wadacho-count-badge").textContent = `表示中：${filtered.length}園`;
+
+      const cardsGrid = document.getElementById("wadacho-cards-grid");
+      cardsGrid.innerHTML = filtered.map(n => {
+        const badgeStyle = n.auditStatus === "excellent"
+          ? "bg-[#E8F1EE] text-[#2F6F5E] border-[#C6DFD7]"
+          : n.auditStatus === "caution"
+          ? "bg-[#FBECE8] text-[#C86D51] border-[#F2D5CE]"
+          : "bg-[#F3EFEA] text-[#5C5855] border-[#E6E0D6]";
+
+        const vacBadge = n.vacancyTotal > 0
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#E8F1EE] text-[#2F6F5E]">R8.12空き ${n.vacancyTotal}名</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3EFEA] text-[#78736E]">R8.12空き 0名</span>`;
+
+        return `
+          <article class="bg-white border border-[#E6E0D6] rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-[#2F6F5E]/50 transition flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FAF8F5] border border-[#E6E0D6] text-[#5C5855]">${n.type}</span>
+                ${vacBadge}
+              </div>
+
+              <h3 class="text-base sm:text-lg font-black text-[#2C2A29] leading-snug">${n.name}</h3>
+              <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5C5855]">
+                <span>🚃 ${n.walkText}</span>
+                <span>👶 ${n.ageRange}（定員${n.capacity}名）</span>
+              </div>
+
+              <div class="mt-3 p-2.5 rounded-xl border ${badgeStyle} text-xs font-bold flex items-center justify-between">
+                <span>${n.auditBadge}</span>
+                <span>${n.rating > 0 ? "★" + n.rating.toFixed(2) : ""}</span>
+              </div>
+
+              <p class="mt-3 text-xs text-[#5C5855] leading-relaxed line-clamp-3">
+                ${n.summary}
+              </p>
+
+              <div class="mt-3 grid grid-cols-2 gap-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl p-2.5 text-[11px]">
+                <div>
+                  <span class="text-[#78736E] block">R9.4受入可能枠</span>
+                  <span class="font-bold text-[#2C2A29]">${n.r9Text}</span>
+                </div>
+                <div>
+                  <span class="text-[#78736E] block">R8.12待ち人数</span>
+                  <span class="font-bold text-[#2C2A29]">${n.waitText}</span>
+                </div>
+              </div>
+
+              <div class="mt-3 flex flex-wrap gap-1">
+                ${n.burdenTags.map(t => `<span class="px-2 py-0.5 rounded bg-[#F3EFEA] text-[#5C5855] text-[10px] font-medium">${t}</span>`).join("")}
+              </div>
+            </div>
+
+            <button type="button" onclick="openNurseryModal('${n.id}')" class="mt-4 w-full py-2.5 px-4 rounded-xl bg-[#FAF8F5] hover:bg-[#2F6F5E] text-[#2F6F5E] hover:text-white border border-[#C6DFD7] hover:border-[#2F6F5E] text-xs font-bold transition flex items-center justify-center gap-1.5">
+              <span>🔍 詳細カルテ・口コミ・見学チェックを見る</span>
+            </button>
+          </article>
+        `;
+      }).join("");
+
+      const tbody = document.getElementById("wadacho-table-body");
+      tbody.innerHTML = filtered.map(n => `
+        <tr onclick="openNurseryModal('${n.id}')" class="hover:bg-[#FAF8F5] cursor-pointer transition">
+          <td class="py-3 px-4">
+            <div class="font-bold text-[#2C2A29]">${n.name}</div>
+            <div class="text-[11px] text-[#78736E]">${n.type} / ${n.areaLabel}</div>
+          </td>
+          <td class="py-3 px-3 whitespace-nowrap font-medium">${n.walkText}</td>
+          <td class="py-3 px-3 whitespace-nowrap">${n.ageRange}<br><span class="text-[#78736E]">定員${n.capacity}名</span></td>
+          <td class="py-3 px-3 whitespace-nowrap">${n.hoursWeekday}<br><span class="text-[#78736E]">土 ${n.hoursSat}</span></td>
+          <td class="py-3 px-3 whitespace-nowrap">園庭: ${n.garden}<br><span class="text-[#78736E]">駐車: ${n.parking}</span></td>
+          <td class="py-3 px-3 whitespace-nowrap font-bold ${n.vacancyTotal > 0 ? "text-[#2F6F5E]" : "text-[#78736E]"}">${n.vacancyText}</td>
+          <td class="py-3 px-3 whitespace-nowrap">${n.waitText}</td>
+          <td class="py-3 px-3 whitespace-nowrap font-bold text-[#2C2A29]">${n.r9Text}</td>
+          <td class="py-3 px-4 min-w-[200px]">
+            <div class="font-bold text-[#2C2A29]">${n.ratingText}</div>
+            <div class="text-[11px] text-[#5C5855]">${n.auditBadge}</div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function openNurseryModal(id) {
+      const n = wadachoNurseries.find(item => item.id === id);
+      if (!n) return;
+
+      document.getElementById("modal-type-badge").textContent = `${n.type} ・ ${n.operator}`;
+      document.getElementById("modal-title").textContent = n.name;
+
+      const ageLabels = ["0歳児", "1歳児", "2歳児", "3歳児", "4歳児", "5歳児"];
+      const ageGridHtml = ageLabels.map((lbl, idx) => `
+        <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg p-2 text-center">
+          <div class="text-[10px] font-bold text-[#78736E]">${lbl}</div>
+          <div class="mt-1 text-xs font-black text-[#2F6F5E]">空き ${n.vacancyAges[idx]}</div>
+          <div class="text-[10px] text-[#C86D51]">待ち ${n.waitAges[idx]}</div>
+          <div class="text-[10px] font-bold text-[#9A6715]">R9枠 ${n.id === "wadaaijien" || n.id === "pman" ? "-" : n.r9Ages[idx]}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("modal-body").innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div class="bg-[#FAF8F5] p-3 rounded-xl border border-[#E6E0D6]">
+            <div class="text-[#78736E]">所在地・徒歩</div>
+            <div class="font-bold text-[#2C2A29] mt-0.5">${n.areaLabel}（${n.walkText}）</div>
+          </div>
+          <div class="bg-[#FAF8F5] p-3 rounded-xl border border-[#E6E0D6]">
+            <div class="text-[#78736E]">受入月齢・定員</div>
+            <div class="font-bold text-[#2C2A29] mt-0.5">${n.ageRange} / ${n.capacity}名</div>
+          </div>
+          <div class="bg-[#FAF8F5] p-3 rounded-xl border border-[#E6E0D6]">
+            <div class="text-[#78736E]">開所時間</div>
+            <div class="font-bold text-[#2C2A29] mt-0.5">平日 ${n.hoursWeekday}<br>土曜 ${n.hoursSat}</div>
+          </div>
+          <div class="bg-[#FAF8F5] p-3 rounded-xl border border-[#E6E0D6]">
+            <div class="text-[#78736E]">園庭 / 駐車場</div>
+            <div class="font-bold text-[#2C2A29] mt-0.5">${n.garden}<br>駐車: ${n.parking}</div>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold text-[#5C5855] mb-2">📊 年齢別：R8.12空き数・待ち人数・R9.4受入可能枠</h4>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            ${ageGridHtml}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="bg-[#E8F1EE]/60 border border-[#C6DFD7] rounded-xl p-4">
+            <div class="text-xs font-bold text-[#2F6F5E] mb-1">👍 口コミ・評価で高く評価されている点</div>
+            <p class="text-xs text-[#2C2A29] leading-relaxed">${n.reviewsGood}</p>
+          </div>
+          <div class="bg-[#FDF9F8] border border-[#F2D5CE] rounded-xl p-4">
+            <div class="text-xs font-bold text-[#C86D51] mb-1">⚠️ 気になる点・留意すべき口コミ</div>
+            <p class="text-xs text-[#2C2A29] leading-relaxed">${n.reviewsConcern}</p>
+          </div>
+        </div>
+
+        <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl p-4">
+          <div class="text-xs font-bold text-[#2C2A29] mb-1">🏛️ 第三者評価・公的監査・運営情報</div>
+          <p class="text-xs text-[#5C5855] leading-relaxed">${n.auditDetail}</p>
+        </div>
+
+        <div class="bg-[#FFF8EB] border border-[#EED9B7] rounded-xl p-4">
+          <div class="text-xs font-bold text-[#9A6715] mb-1.5">📝 見学時の必須確認ポイント</div>
+          <ul class="space-y-1 text-xs text-[#2C2A29]">
+            ${n.visitChecklist.map(item => `<li>・${item}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+
+      const modal = document.getElementById("nursery-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeNurseryModal() {
+      const modal = document.getElementById("nursery-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    let currentSurroundingArea = "all";
+
+    function renderSurroundingTable() {
+      const parkingOnly = document.getElementById("surrounding-parking-only").checked;
+      const query = document.getElementById("surrounding-search").value.trim().toLowerCase();
+
+      const filtered = surroundingNurseries.filter(s => {
+        if (currentSurroundingArea !== "all" && s.area !== currentSurroundingArea) return false;
+        if (parkingOnly && !s.hasParking) return false;
+        if (query) {
+          const hay = `${s.name} ${s.area} ${s.type} ${s.note} ${s.access}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById("surrounding-table-body");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-xs text-[#78736E]">条件に一致する施設が見つかりませんでした。</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => `
+        <tr class="hover:bg-[#FAF8F5] transition">
+          <td class="py-3 px-3 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded bg-[#F3EFEA] text-[#5C5855] font-bold text-[11px]">${s.area}</span>
+          </td>
+          <td class="py-3 px-3">
+            <div class="font-bold text-[#2C2A29]">${s.name}</div>
+            <div class="text-[11px] text-[#78736E]">${s.type}</div>
+          </td>
+          <td class="py-3 px-3 whitespace-nowrap text-[#5C5855]">${s.access}</td>
+          <td class="py-3 px-3 whitespace-nowrap">${s.cap}</td>
+          <td class="py-3 px-3 whitespace-nowrap text-[#5C5855]">${s.hours}</td>
+          <td class="py-3 px-3 whitespace-nowrap font-bold ${s.vac.includes("名") && !s.vac.startsWith("0名") ? "text-[#2F6F5E]" : "text-[#78736E]"}">${s.vac}</td>
+          <td class="py-3 px-3 whitespace-nowrap">${s.wait}</td>
+          <td class="py-3 px-3 whitespace-nowrap font-bold text-[#2C2A29]">${s.r9}</td>
+          <td class="py-3 px-3 text-[#5C5855] leading-relaxed">${s.note}</td>
+        </tr>
+      `).join("");
+    }
+
+    function updateSimulator() {
+      const checks = document.querySelectorAll(".sim-check:checked");
+      let totalPoints = 0;
+      let hasRankUp = false;
+      const selectedLabels = [];
+
+      checks.forEach(c => {
+        totalPoints += parseInt(c.dataset.points, 10);
+        if (c.dataset.rankup === "1") hasRankUp = true;
+        selectedLabels.push(c.dataset.label);
+      });
+
+      const sign = totalPoints > 0 ? `+${totalPoints}` : totalPoints === 0 ? "±0" : `${totalPoints}`;
+      document.getElementById("sim-score-display").textContent = sign;
+
+      const rankBadge = document.getElementById("sim-rankup-badge");
+      if (hasRankUp) rankBadge.classList.remove("hidden");
+      else rankBadge.classList.add("hidden");
+
+      const adviceEl = document.getElementById("sim-advice-text");
+      if (hasRankUp) {
+        adviceEl.textContent = `小規模保育卒園児の「+1ランク＆調整指数+5」は非常に強力な優遇です。連携園（ラフ・クルー星川やアスク和田町等）への優先進級に加え、他の認可園を希望する場合もAランク標準世帯を大きくリードできます。`;
+      } else if (totalPoints >= 3) {
+        adviceEl.textContent = `調整指数 ${sign}点 の加点があり、同じAランク（フルタイム共働き）同士の競合において明確な優位性があります。第1〜第3希望に人気の高い園を置きつつ、受入枠の広い園を確実に押さえる布陣が有効です。`;
+      } else if (totalPoints < 0) {
+        adviceEl.textContent = `調整指数 ${sign}点 の減点要素があるため、倍率が低い園や受入枠が広い園（ラフ・クルー星川・三丁目こども園・ポポラー等）を厚めに希望順位へ記載し、あわせて企業主導型保育への直接申込も並行検討することをおすすめします。`;
+      } else {
+        adviceEl.textContent = `標準のフルタイム共働き世帯（Aランク・調整指数0）をベースとした状態です。激戦の1歳児枠では同点勝負（養育児童数・所得順）になりやすいため、受入枠の広い「三丁目こども園（8名）」「ラフ・クルー星川（8名）」を上位に組み込む戦略が有効です。`;
+      }
+    }
+
+    function updateChecklistProgress() {
+      const all = document.querySelectorAll(".action-check");
+      const checked = document.querySelectorAll(".action-check:checked");
+      const pct = Math.round((checked.length / all.length) * 100);
+      document.getElementById("checklist-progress-text").textContent = `${checked.length} / ${all.length} 完了`;
+      document.getElementById("checklist-progress-bar").style.width = `${pct}%`;
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initSupplyDemandChart();
+      initPositioningChart();
+      renderWadachoSection();
+      renderSurroundingTable();
+
+      document.querySelectorAll(".age-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".age-btn").forEach(b => {
+            b.classList.remove("bg-[#2F6F5E]", "text-white", "font-bold");
+            b.classList.add("bg-[#F3EFEA]", "text-[#5C5855]", "font-medium");
+          });
+          btn.classList.remove("bg-[#F3EFEA]", "text-[#5C5855]", "font-medium");
+          btn.classList.add("bg-[#2F6F5E]", "text-white", "font-bold");
+
+          const ageKey = btn.dataset.age;
+          const ds = getAgeDataset(ageKey);
+          supplyChart.data.labels = ds.labels;
+          supplyChart.data.datasets[0].data = ds.vacData;
+          supplyChart.data.datasets[1].data = ds.r9Data;
+          supplyChart.data.datasets[2].data = ds.waitData;
+          supplyChart.update();
+
+          document.getElementById("chart-age-insight").textContent = ageInsights[ageKey];
+        });
+      });
+
+      document.querySelectorAll("#wadacho-filters .filter-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          document.querySelectorAll("#wadacho-filters .filter-chip").forEach(c => {
+            c.classList.remove("active", "font-bold");
+            c.classList.add("font-medium", "text-[#5C5855]");
+          });
+          chip.classList.add("active", "font-bold");
+          chip.classList.remove("font-medium", "text-[#5C5855]");
+          currentWadachoFilter = chip.dataset.filter;
+          renderWadachoSection();
+        });
+      });
+
+      document.getElementById("wadacho-area-select").addEventListener("change", e => {
+        currentWadachoArea = e.target.value;
+        renderWadachoSection();
+      });
+
+      document.getElementById("wadacho-sort-select").addEventListener("change", e => {
+        currentWadachoSort = e.target.value;
+        renderWadachoSection();
+      });
+
+      document.querySelectorAll(".sarea-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".sarea-btn").forEach(b => {
+            b.classList.remove("bg-[#2F6F5E]", "text-white", "font-bold");
+            b.classList.add("bg-[#F3EFEA]", "text-[#5C5855]", "font-medium");
+          });
+          btn.classList.remove("bg-[#F3EFEA]", "text-[#5C5855]", "font-medium");
+          btn.classList.add("bg-[#2F6F5E]", "text-white", "font-bold");
+          currentSurroundingArea = btn.dataset.sarea;
+          renderSurroundingTable();
+        });
+      });
+
+      document.getElementById("surrounding-parking-only").addEventListener("change", renderSurroundingTable);
+      document.getElementById("surrounding-search").addEventListener("input", renderSurroundingTable);
+
+      document.querySelectorAll(".sim-check").forEach(chk => {
+        chk.addEventListener("change", updateSimulator);
+      });
+
+      document.getElementById("reset-sim-btn").addEventListener("click", () => {
+        document.querySelectorAll(".sim-check").forEach(chk => chk.checked = false);
+        updateSimulator();
+      });
+
+      document.querySelectorAll(".action-check").forEach(chk => {
+        chk.addEventListener("change", updateChecklistProgress);
+      });
+
+      document.getElementById("close-modal-btn").addEventListener("click", closeNurseryModal);
+      document.getElementById("nursery-modal").addEventListener("click", e => {
+        if (e.target.id === "nursery-modal") closeNurseryModal();
+      });
+
+      const navLinks = document.querySelectorAll(".nav-pill");
+      navLinks.forEach(link => {
+        link.addEventListener("click", () => {
+          navLinks.forEach(l => l.classList.remove("active"));
+          link.classList.add("active");
+        });
+      });
+    });
+  </script>
+</body>
+</html>
